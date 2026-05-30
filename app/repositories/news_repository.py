@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import or_, select
@@ -74,12 +75,21 @@ class NewsRepository:
         )
         return list(db.scalars(stmt))
 
-    def search(self, db: Session, query: str, limit: int = 10) -> list[Article]:
+    def search(
+        self,
+        db: Session,
+        query: str,
+        limit: int = 10,
+        *,
+        source_ids: set[int] | None = None,
+    ) -> list[Article]:
         stmt = (
             select(Article)
             .order_by(Article.published_at.desc().nullslast(), Article.id.desc())
             .limit(max(limit * 10, 100))
         )
+        if source_ids:
+            stmt = stmt.where(Article.source_id.in_(source_ids))
         rows = list(db.scalars(stmt))
         queries = expand_news_search_query(query) or [query]
         strict_topic = fold_text(query) in {"chinh tri", "tai chinh", "kinh te", "giao duc"}
@@ -113,6 +123,10 @@ class NewsRepository:
         )
         return list(db.scalars(stmt))
     @staticmethod
+    def _contains_candidate(text: str, candidate: str) -> bool:
+        return bool(re.search(rf"\b{re.escape(candidate)}\b", text))
+
+    @staticmethod
     def _score_search_match(row: Article, queries: list[str], *, strict_topic: bool) -> int:
         title = fold_text(row.title)
         summary = fold_text(row.summary)
@@ -124,13 +138,13 @@ class NewsRepository:
         for candidate in queries:
             if not candidate:
                 continue
-            if candidate in title:
+            if NewsRepository._contains_candidate(title, candidate):
                 title_summary_score += 5
-            if candidate in summary:
+            if NewsRepository._contains_candidate(summary, candidate):
                 title_summary_score += 3
-            if candidate in category:
+            if NewsRepository._contains_candidate(category, candidate):
                 title_summary_score += 4
-            if candidate in content:
+            if NewsRepository._contains_candidate(content, candidate):
                 content_score += 1
 
         if strict_topic and title_summary_score < 4:

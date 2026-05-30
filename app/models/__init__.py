@@ -8,6 +8,7 @@ from app.models.entities import (
     RawDocument,
     Source,
     TrafficEvent,
+    User,
     UserPreference,
     WeatherSnapshot,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "RawDocument",
     "Source",
     "TrafficEvent",
+    "User",
     "UserPreference",
     "WeatherSnapshot",
 ]

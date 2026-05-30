@@ -11,10 +11,10 @@ import streamlit as st
 
 from app.core.content_items import (
     build_content_item,
-    build_content_item_from_dataset_record,
     shorten_preview_text,
 )
 from app.core.settings import get_settings
+from app.core.topics import DEFAULT_USER_ID
 from app.ui.chat_state import (
     append_chat_message,
     build_chat_meta,
@@ -40,7 +40,6 @@ from app.ui.flow import (
     build_browser_prefill,
     build_browser_prefill_from_item,
     build_detail_state,
-    get_latest_clickable_item,
 )
 from app.ui.navigation import (
     NAVIGATION_ITEMS,
@@ -78,6 +77,18 @@ PERSONALIZATION_TOPIC_OPTIONS = {
     "Làm đẹp": "làm đẹp",
     "Sức khỏe": "sức khỏe",
     "Đời sống": "đời sống",
+    "Xây dựng": "xây dựng",
+    "Bất động sản": "bất động sản",
+    "Cổ phiếu": "cổ phiếu",
+    "Chứng khoán": "chứng khoán",
+    "Du lịch": "du lịch",
+    "Giải trí": "giải trí",
+    "Công nghệ": "công nghệ",
+    "AI": "trí tuệ nhân tạo",
+    "Xe": "xe",
+    "Ô tô": "ô tô",
+    "Việc làm": "việc làm",
+    "Pháp luật": "pháp luật",
 }
 UI_ICON_CLASSES = {
     "activity": "pulse",
@@ -241,52 +252,26 @@ def render_hero(health_payload: dict | None, dataset_overview: list[dict] | None
     chat_label = "OpenAI + fallback" if settings.chat_use_openai else "agent nội bộ"
     api_label = format_api_base_label(API_BASE_URL)
     today_label = datetime.now().strftime("%d/%m/%Y")
-    hero_metrics = [
-        ("newspaper", "Tin tức", f"{format_record_count(counts.get('articles', 0))} bài"),
-        ("coins", "Giá", f"{format_record_count(counts.get('price_snapshots', 0))} mục"),
-        ("weather", "Thời tiết", f"{format_record_count(counts.get('weather_snapshots', 0))} điểm"),
-        ("file", "Chính sách", f"{format_record_count(counts.get('policy_documents', 0))} văn bản"),
-        ("route", "Giao thông", f"{format_record_count(counts.get('traffic_events', 0))} sự kiện"),
-    ]
-    hero_metric_cards = ""
-    for icon, label, value in hero_metrics:
-        hero_metric_cards += f"""
-                    <div class="hero-metric">
-                        <div class="card-icon hero-metric-icon">{render_ui_icon(icon)}</div>
-                        <div>
-                            <div class="hero-metric-label">{escape(label)}</div>
-                            <div class="hero-metric-value">{escape(value)}</div>
-                        </div>
-                    </div>
-        """
     hero_html = f"""
     <section class="hero-shell">
+        <div class="hero-eyebrow">AI News Briefing · {escape(today_label)}</div>
         <div class="hero-grid">
             <div>
-                <span class="hero-eyebrow">Phòng điều phối dữ liệu • {today_label}</span>
-                <h1 class="hero-title">
-                    Điều phối dữ liệu hằng ngày và hỏi đáp AI.
-                </h1>
+                <h1 class="hero-title">HotNews AI</h1>
                 <p class="hero-copy">
-                    Xem nhanh tín hiệu nổi bật, hỏi bằng tiếng Việt và đối chiếu nguồn
-                    trong cùng một giao diện demo.
+                    Tin mới được AI tổng hợp, phân loại và hỗ trợ hỏi đáp theo thời gian thực.
                 </p>
-                <div class="chip-row">
+            </div>
+            <div class="hero-runtime">
+                <div class="metadata-row">
                     {build_status_chip("Database", db_driver)}
                     {build_status_chip("Chat", chat_label)}
                     {build_status_chip("API", api_label)}
                 </div>
-            </div>
-            <div class="hero-support-card">
-                <div>
-                    <p class="hero-support-title">Tình trạng dữ liệu</p>
-                    <p class="hero-support-copy">
-                        Lượng dữ liệu đang có trong database hiện tại.
-                    </p>
-                </div>
-                <div class="hero-metric-grid">
-                    {hero_metric_cards}
-                </div>
+                <p class="hero-runtime-copy">
+                    {escape(format_record_count(counts.get('articles', 0)))} tin đã sẵn sàng
+                    để tra cứu và hỏi đáp.
+                </p>
             </div>
         </div>
     </section>
@@ -338,12 +323,26 @@ def render_system_status(
         if settings.chat_use_openai
         else "Không gọi OpenAI ở runtime hiện tại."
     )
+    scheduler_snapshot = load_scheduler_health_snapshot()
+    scheduler_summary = scheduler_snapshot.get("summary") or {}
+    configured_sources = scheduler_snapshot.get("configured_sources", 0)
+    failing_sources = scheduler_summary.get("failing_jobs", 0)
+    scheduler_label = "Sẵn sàng" if scheduler_snapshot.get("initialized") else "Chưa có snapshot"
+    scheduler_meta = (
+        f"{configured_sources} nguồn cấu hình, {failing_sources} nguồn đang cần chú ý."
+        if scheduler_snapshot.get("initialized")
+        else f"{configured_sources} nguồn đã cấu hình. Chạy scheduler để tạo snapshot."
+    )
+    sources_label = f"{configured_sources} nguồn"
+    sources_meta = "Nguồn live được quản lý theo lịch fetch và trạng thái scheduler."
 
     system_cards = [
         ("API local", api_label, api_meta, "system-good"),
         ("Database runtime", database_driver, database_meta, database_tone),
         ("Chat runtime", chat_label, chat_meta, "system-neutral"),
         ("Retrieval", retrieval_label, retrieval_meta, "system-neutral"),
+        ("Scheduler", scheduler_label, scheduler_meta, "system-neutral"),
+        ("Sources", sources_label, sources_meta, "system-neutral"),
     ]
     system_html = """
     <section class="system-shell">
@@ -520,14 +519,6 @@ def render_news_board(news_payload: dict | None, error_message: str | None) -> N
             </article>
             """
         )
-        render_item_actions(
-            featured_item,
-            key_prefix="news_featured",
-            origin="dashboard",
-            show_explorer=True,
-            show_source=False,
-            action_style="menu",
-        )
     with stack_col:
         grid_cols = st.columns(2, gap="small")
         for index, item in enumerate(others):
@@ -550,16 +541,6 @@ def render_news_board(news_payload: dict | None, error_message: str | None) -> N
                         </div>
                     </article>
                     """
-                )
-                render_item_actions(
-                    content_item,
-                    key_prefix=f"news_secondary_{index}",
-                    origin="dashboard",
-                    show_explorer=False,
-                    show_source=False,
-                    ai_label="Hỏi AI",
-                    ai_mode="ask",
-                    action_style="menu",
                 )
 
 
@@ -620,6 +601,8 @@ def ensure_ui_state() -> None:
     st.session_state.setdefault("active_detail_item", None)
     st.session_state.setdefault("active_detail_origin", None)
     st.session_state.setdefault("ui_show_advanced", False)
+    st.session_state.setdefault("auth_user", None)
+    st.session_state.setdefault("auth_feedback", None)
     for technical_scope, default_dataset in (
         (False, BUSINESS_DATASET_DEFAULT),
         (True, TECHNICAL_DATASET_DEFAULT),
@@ -667,6 +650,105 @@ def reset_browser_filters(*, technical_scope: bool = False) -> None:
         st.session_state[
             browser_state_key(f"filter_{field}", technical_scope=technical_scope)
         ] = "Tất cả"
+
+
+def current_user_id() -> str:
+    auth_user = st.session_state.get("auth_user")
+    if isinstance(auth_user, dict) and auth_user.get("user_id"):
+        return str(auth_user["user_id"])
+    return DEFAULT_USER_ID
+
+
+def render_auth_panel() -> None:
+    auth_user = st.session_state.get("auth_user")
+    if isinstance(auth_user, dict) and auth_user:
+        display_name = escape(str(auth_user.get("display_name") or "Người dùng"))
+        email = escape(str(auth_user.get("email") or ""))
+        render_html_block(
+            f"""
+            <div class="account-card">
+                <div class="account-avatar">{display_name[:1].upper()}</div>
+                <div class="account-copy">
+                    <strong>{display_name}</strong>
+                    <span>{email}</span>
+                </div>
+            </div>
+            """
+        )
+        if st.button("Đăng xuất", key="auth_logout", width="stretch"):
+            st.session_state["auth_user"] = None
+            st.session_state["auth_feedback"] = ("success", "Đã đăng xuất.")
+            st.rerun()
+        return
+
+    st.session_state.setdefault("auth_panel_open", False)
+    auth_toggle_label = (
+        "Ẩn đăng nhập"
+        if st.session_state["auth_panel_open"]
+        else "Đăng nhập / đăng ký"
+    )
+    if st.button(auth_toggle_label, key="auth_panel_toggle", width="stretch"):
+        st.session_state["auth_panel_open"] = not st.session_state["auth_panel_open"]
+        st.rerun()
+    if not st.session_state["auth_panel_open"]:
+        return
+
+    st.caption("Tài khoản")
+    login_tab, register_tab = st.tabs(["Đăng nhập", "Đăng ký"])
+    with login_tab:
+        with st.form("auth_login_form"):
+            email = st.text_input("Email", key="auth_login_email")
+            password = st.text_input(
+                "Mật khẩu",
+                type="password",
+                key="auth_login_password",
+            )
+            submitted = st.form_submit_button("Đăng nhập", width="stretch")
+        if submitted:
+            try:
+                st.session_state["auth_user"] = post_json(
+                    "/auth/login",
+                    {"email": email.strip(), "password": password},
+                )
+                st.session_state["auth_feedback"] = ("success", "Đăng nhập thành công.")
+                get_json.clear()
+                st.rerun()
+            except Exception as exc:
+                st.session_state["auth_feedback"] = ("error", f"Không đăng nhập được: {exc}")
+
+    with register_tab:
+        with st.form("auth_register_form"):
+            display_name = st.text_input("Tên hiển thị", key="auth_register_name")
+            email = st.text_input("Email", key="auth_register_email")
+            password = st.text_input(
+                "Mật khẩu tối thiểu 8 ký tự",
+                type="password",
+                key="auth_register_password",
+            )
+            submitted = st.form_submit_button("Tạo tài khoản", width="stretch")
+        if submitted:
+            try:
+                st.session_state["auth_user"] = post_json(
+                    "/auth/register",
+                    {
+                        "display_name": display_name.strip(),
+                        "email": email.strip(),
+                        "password": password,
+                    },
+                )
+                st.session_state["auth_feedback"] = (
+                    "success",
+                    "Đã tạo tài khoản và đăng nhập.",
+                )
+                get_json.clear()
+                st.rerun()
+            except Exception as exc:
+                st.session_state["auth_feedback"] = ("error", f"Không đăng ký được: {exc}")
+
+    feedback = st.session_state.get("auth_feedback")
+    if feedback:
+        feedback_type, message = feedback
+        getattr(st, feedback_type)(message)
 
 
 def apply_pending_navigation_request() -> None:
@@ -1044,14 +1126,13 @@ def render_sidebar_navigation(
         render_html_block(
             """
             <div class="sidebar-shell">
-                <div class="section-kicker">Điều hướng</div>
-                <div class="sidebar-title">Workspace gọn nhẹ</div>
-                <p class="sidebar-copy">
-                    Chuyển nhanh giữa Dashboard, AI, Explorer và Hệ thống.
-                </p>
+                <div class="sidebar-brand">HotNews AI</div>
+                <p class="sidebar-copy">AI News Briefing Dashboard</p>
             </div>
             """
         )
+        render_auth_panel()
+        st.write("")
         st.caption("Khu làm việc")
         for item in NAVIGATION_ITEMS:
             is_active = item.key == st.session_state["nav_section"]
@@ -1075,84 +1156,46 @@ def render_sidebar_navigation(
             NAVIGATION_ITEMS[0],
         )
         st.session_state["nav_section_widget"] = current_item.label
-        render_html_block(
-            f"""
-            <div class="sidebar-shell">
-                <div class="section-kicker">{escape(current_item.icon)} · Workspace</div>
-                <div class="sidebar-title">{escape(current_item.label)}</div>
-                <p class="sidebar-copy">{escape(current_item.description)}</p>
-            </div>
-            """
-        )
-
-        render_html_block(
-            f"""
-            <div class="sidebar-shell">
-                <div class="section-kicker">Demo indicator</div>
-                <div class="sidebar-title">Runtime hiện tại</div>
-                <p class="sidebar-copy">{escape(data_mode_copy)}</p>
-            </div>
-            """
-        )
-        st.caption("Trạng thái nhanh")
-        st.markdown(
-            "\n".join(
-                [
-                    f"- `Database`: {db_driver}",
-                    f"- `Chat`: {chat_runtime}",
-                    f"- `Retrieval`: {retrieval_runtime}",
-                    f"- `Data`: {data_mode_label}",
-                ]
-            )
-        )
-
         st.write("")
-        render_html_block(
-            """
-            <div class="sidebar-shell">
-                <div class="section-kicker">Quick actions</div>
-                <div class="sidebar-title">Tìm nhanh hoặc hỏi nhanh</div>
-                <p class="sidebar-copy">
-                    Bạn có thể nhập một cụm ngắn để mở Explorer
-                    hoặc đẩy thẳng thành câu hỏi cho AI.
-                </p>
-            </div>
-            """
-        )
         quick_query = st.text_input(
-            "Quick action",
+            "Tìm nhanh",
             key="quick_action_query",
-            placeholder="Ví dụ: giáo dục, giá vàng, Hải Phòng...",
+            placeholder="Tin tức, giá vàng, Hải Phòng...",
         )
-        quick_left, quick_right = st.columns(2, gap="small")
-        with quick_left:
-            if st.button("Tìm trong Explorer", key="sidebar_quick_explorer", width="stretch"):
-                switch_to_data_browser("Tin tức", keyword=quick_query.strip())
-                st.rerun()
-        with quick_right:
-            if st.button("Hỏi AI", key="sidebar_quick_ai", width="stretch"):
-                prepare_chat_draft(quick_query.strip() or "Tin hot hôm nay là gì?")
-                st.rerun()
-
-        st.checkbox(
-            "Hiện thông tin nâng cao",
-            value=st.session_state.get("ui_show_advanced", False),
-            key="ui_show_advanced",
-        )
+        if st.button("Hỏi AI", key="sidebar_quick_ai", width="stretch"):
+            prepare_chat_draft(quick_query.strip() or "Tin hot hôm nay là gì?")
+            st.rerun()
 
         counts = dataset_count_map(dataset_overview)
-        st.caption("Quy mô dữ liệu")
-        st.markdown(
-            "\n".join(
-                [
-                    f"- `Tin tức`: {format_record_count(counts.get('articles', 0))}",
-                    f"- `Giá`: {format_record_count(counts.get('price_snapshots', 0))}",
-                    f"- `Thời tiết`: {format_record_count(counts.get('weather_snapshots', 0))}",
-                    f"- `Chính sách`: {format_record_count(counts.get('policy_documents', 0))}",
-                    f"- `Giao thông`: {format_record_count(counts.get('traffic_events', 0))}",
-                ]
+        with st.expander("Thông tin runtime", expanded=False):
+            st.caption(current_item.description)
+            st.markdown(
+                "\n".join(
+                    [
+                        f"- `Database`: {db_driver}",
+                        f"- `Chat`: {chat_runtime}",
+                        f"- `Retrieval`: {retrieval_runtime}",
+                        f"- `Data`: {data_mode_label}",
+                    ]
+                )
             )
-        )
+            st.caption(data_mode_copy)
+            st.checkbox(
+                "Hiện thông tin nâng cao",
+                value=st.session_state.get("ui_show_advanced", False),
+                key="ui_show_advanced",
+            )
+            st.markdown(
+                "\n".join(
+                    [
+                        f"- `Tin tức`: {format_record_count(counts.get('articles', 0))}",
+                        f"- `Giá`: {format_record_count(counts.get('price_snapshots', 0))}",
+                        f"- `Thời tiết`: {format_record_count(counts.get('weather_snapshots', 0))}",
+                        f"- `Chính sách`: {format_record_count(counts.get('policy_documents', 0))}",
+                        f"- `Giao thông`: {format_record_count(counts.get('traffic_events', 0))}",
+                    ]
+                )
+            )
 
     return st.session_state["nav_section"]
 
@@ -1299,53 +1342,52 @@ def render_dashboard_quick_charts(
     news_payload: dict | None,
     weather_payloads: list[tuple[str, dict | None, str | None]],
 ) -> None:
-    st.markdown("### Biểu đồ nhanh")
+    st.markdown("### Xu hướng nhanh")
     render_html_block(
         """
         <section class="section-shell">
-            <div class="section-kicker">Visual scan</div>
-            <h3 class="section-title">
-                Ba biểu đồ nhỏ để nhìn nhanh dữ liệu thay vì đọc nhiều chữ
-            </h3>
+            <div class="section-kicker">Trực quan dữ liệu</div>
+            <h3 class="section-title">Hai góc nhìn quan trọng trong một màn hình</h3>
             <p class="section-copy">
-                Các biểu đồ này chỉ dùng dữ liệu đang hiển thị trên dashboard,
-                phù hợp cho demo nhanh.
+                Theo dõi phân bổ nguồn tin và thời tiết tại các thành phố đang ingest.
             </p>
         </section>
         """
     )
-    left_col, center_col, right_col = st.columns(3, gap="large")
+    left_col, right_col = st.columns([1.0, 1.0], gap="large")
     with left_col:
-        dataset_chart = build_dataset_overview_chart_frame(dataset_overview)
-        st.caption("Quy mô theo pipeline")
-        if dataset_chart.empty:
-            st.info("Chưa có dữ liệu để vẽ biểu đồ.")
-        else:
-            st.bar_chart(
-                dataset_chart.set_index("Nhóm dữ liệu")["Số bản ghi"],
-                height=240,
-                width="stretch",
-            )
-    with center_col:
         source_chart = build_news_source_chart_frame((news_payload or {}).get("items", []))
-        st.caption("Nguồn trong cụm tin hot")
+        st.caption("Tin nổi bật theo nguồn")
         if source_chart.empty:
             st.info("Chưa có dữ liệu tin hot để vẽ biểu đồ.")
         else:
             st.bar_chart(
                 source_chart.set_index("Nguồn")["Số bài"],
-                height=240,
+                color="#2dd4bf",
+                height=260,
                 width="stretch",
             )
     with right_col:
         weather_chart = build_weather_chart_frame(weather_payloads)
-        st.caption("Biên độ nhiệt độ theo điểm")
+        st.caption("Biên độ nhiệt độ theo thành phố")
         if weather_chart.empty:
             st.info("Chưa có dữ liệu thời tiết để vẽ biểu đồ.")
         else:
             st.line_chart(
                 weather_chart.set_index("Địa điểm")[["Nhiệt độ thấp", "Nhiệt độ cao"]],
-                height=240,
+                color=["#38bdf8", "#f59e0b"],
+                height=260,
+                width="stretch",
+            )
+    with st.expander("Xem quy mô dữ liệu theo pipeline", expanded=False):
+        dataset_chart = build_dataset_overview_chart_frame(dataset_overview)
+        if dataset_chart.empty:
+            st.info("Chưa có dữ liệu để vẽ biểu đồ.")
+        else:
+            st.bar_chart(
+                dataset_chart.set_index("Nhóm dữ liệu")["Số bản ghi"],
+                color="#2dd4bf",
+                height=220,
                 width="stretch",
             )
 
@@ -1381,6 +1423,141 @@ def render_dashboard_ai_panel() -> None:
         st.rerun()
 
 
+def render_dashboard_command_bar() -> None:
+    render_html_block(
+        """
+        <section class="command-bar-shell">
+            <div>
+                <div class="section-kicker">Quick ask</div>
+                <div class="command-bar-title">Bạn muốn biết điều gì đang diễn ra?</div>
+                <p class="command-bar-copy">
+                    Nhập một câu hỏi ngắn để chuyển thẳng sang AI Copilot.
+                </p>
+            </div>
+        </section>
+        """
+    )
+    command_col, action_col = st.columns([4.4, 1], gap="small")
+    with command_col:
+        quick_question = st.text_input(
+            "Hỏi nhanh về tin tức hôm nay",
+            key="dashboard_quick_ask",
+            placeholder="Hỏi nhanh về tin tức hôm nay...",
+            label_visibility="collapsed",
+        )
+    with action_col:
+        if st.button(
+            "Hỏi HotNews AI",
+            key="dashboard_quick_ask_submit",
+            width="stretch",
+            icon=":material/arrow_forward:",
+        ):
+            prepare_chat_draft(quick_question.strip() or "Tin hot hôm nay là gì?")
+            st.rerun()
+
+
+def render_dashboard_kpis(
+    dataset_overview: list[dict],
+    news_payload: dict | None,
+    *,
+    data_mode_label: str,
+) -> None:
+    counts = dataset_count_map(dataset_overview)
+    news_items = (news_payload or {}).get("items", [])
+    sources = {
+        str(item.get("source") or "").strip()
+        for item in news_items
+        if item.get("source")
+    }
+    latest_updated_at = max(
+        (
+            str(item.get("updated_at") or item.get("published_at") or "")
+            for item in news_items
+            if item.get("updated_at") or item.get("published_at")
+        ),
+        default="",
+    )
+    latest_label = format_datetime(latest_updated_at) if latest_updated_at else "Chưa có"
+    cards = [
+        (
+            "Tổng số tin",
+            format_record_count(counts.get("articles", 0)),
+            "Bài viết đã ingest",
+            "newspaper",
+        ),
+        (
+            "Nguồn trong briefing",
+            format_record_count(len(sources)),
+            "Nguồn xuất hiện gần nhất",
+            "activity",
+        ),
+        ("Tin mới nhất", latest_label, "Thời điểm cập nhật", "pulse"),
+        ("Trạng thái dữ liệu", data_mode_label, "Live / demo runtime", "table"),
+    ]
+    cards_html = ""
+    for label, value, copy, icon in cards:
+        cards_html += f"""
+            <article class="kpi-card">
+                <div class="card-icon kpi-icon">{render_ui_icon(icon)}</div>
+                <div>
+                    <div class="kpi-label">{escape(label)}</div>
+                    <div class="kpi-value">{escape(value)}</div>
+                    <div class="kpi-copy">{escape(copy)}</div>
+                </div>
+            </article>
+        """
+    render_html_block(f'<section class="kpi-grid">{cards_html}</section>')
+
+
+def render_dashboard_briefing_sidebar(
+    news_payload: dict | None,
+    weather_payloads: list[tuple[str, dict | None, str | None]],
+) -> None:
+    news_items = (news_payload or {}).get("items", [])
+    top_sources = Counter(
+        format_ui_source_label(str(item.get("source") or "Chưa rõ"))
+        for item in news_items
+    ).most_common(3)
+    top_topics = Counter(
+        str(item.get("category") or "Tin tức").replace("_", " ").title()
+        for item in news_items
+    ).most_common(3)
+    source_cards = "".join(
+        f"""
+        <div class="source-card">
+            <span>{escape(source)}</span>
+            <strong>{escape(str(total))} tin</strong>
+        </div>
+        """
+        for source, total in top_sources
+    ) or '<div class="source-card"><span>Chưa có nguồn</span><strong>0 tin</strong></div>'
+    topic_pills = "".join(
+        f'<span class="tag-pill">{escape(topic)} · {escape(str(total))}</span>'
+        for topic, total in top_topics
+    ) or '<span class="tag-pill">Chưa có chủ đề</span>'
+    weather_ready = sum(1 for _, payload, _ in weather_payloads if payload)
+    render_html_block(
+        f"""
+        <section class="section-shell briefing-side-panel">
+            <div class="section-kicker">AI Summary</div>
+            <h3 class="section-title">Briefing trong một phút</h3>
+            <p class="section-copy">
+                Feed hiện có {escape(str(len(news_items)))} tin nổi bật và
+                {escape(str(weather_ready))} điểm thời tiết sẵn sàng.
+            </p>
+            <div class="briefing-block">
+                <div class="briefing-label">Chủ đề nóng</div>
+                <div class="tag-row">{topic_pills}</div>
+            </div>
+            <div class="briefing-block">
+                <div class="briefing-label">Nguồn mới cập nhật</div>
+                <div class="source-stack">{source_cards}</div>
+            </div>
+        </section>
+        """
+    )
+
+
 def render_dashboard_workspace(
     *,
     health_payload: dict | None,
@@ -1404,120 +1581,39 @@ def render_dashboard_workspace(
         policy_payload,
         traffic_payload,
     )
-    render_page_header(
-        kicker="Dashboard",
-        title="Tổng quan nhanh về dữ liệu và tín hiệu nổi bật trong ngày",
-        description=(
-            "Khu dành cho người xem lần đầu: thấy dữ liệu nổi bật, trạng thái runtime "
-            "và đường đi tiếp sang AI hoặc Explorer."
-        ),
-        badges=[
-            ("Dữ liệu", data_mode_label),
-            ("API", format_api_base_label(API_BASE_URL)),
-            ("Database", format_database_driver_label(
-                health_payload.get("database_driver") if health_payload else None
-            )),
-        ],
+    render_dashboard_command_bar()
+    st.write("")
+    render_dashboard_kpis(
+        dataset_overview,
+        news_payload,
+        data_mode_label=data_mode_label,
     )
-    render_detail_panel()
-
-    intro_col, ai_col = st.columns([1.18, 0.82], gap="large")
-    with intro_col:
-        render_quick_start()
-    with ai_col:
-        render_dashboard_ai_panel()
+    st.write("")
+    briefing_col, sidebar_col = st.columns([1.58, 0.72], gap="large")
+    with briefing_col:
+        render_news_board(news_payload, news_error)
+    with sidebar_col:
+        render_dashboard_briefing_sidebar(news_payload, weather_payloads)
 
     st.write("")
-    if st.session_state.get("ui_show_advanced", False):
-        render_data_volume_board(dataset_overview, dataset_overview_error)
-    else:
-        with st.expander("Quy mô dữ liệu (chi tiết)", expanded=False):
-            render_data_volume_board(dataset_overview, dataset_overview_error)
+    render_dashboard_quick_charts(dataset_overview, news_payload, weather_payloads)
 
     st.write("")
-    if st.session_state.get("ui_show_advanced", False):
-        render_dashboard_quick_charts(
-            dataset_overview,
-            news_payload,
-            weather_payloads,
-        )
-    else:
-        with st.expander("Biểu đồ nhanh (nhỏ)", expanded=False):
-            render_dashboard_quick_charts(
-                dataset_overview,
-                news_payload,
-                weather_payloads,
-            )
+    with st.expander("Xem thêm bảng giá, thời tiết, chính sách và giao thông", expanded=False):
+        dashboard_tabs = st.tabs(["Giá & thời tiết", "Chính sách & giao thông"])
+        with dashboard_tabs[0]:
+            market_col, weather_col = st.columns([1.0, 1.0], gap="large")
+            with market_col:
+                render_price_cards(price_payload, price_error)
+            with weather_col:
+                render_weather_cards(weather_payloads)
 
-    st.write("")
-    dashboard_tabs = st.tabs(
-        ["Tin tức & điều phối", "Giá & thời tiết", "Chính sách & giao thông"]
-    )
-
-    with dashboard_tabs[0]:
-        top_left, top_right = st.columns([1.28, 0.92], gap="large")
-        with top_left:
-            render_news_board(news_payload, news_error)
-            render_section_actions(
-                key_prefix="news",
-                dataset_title="Tin tức",
-                suggested_question="Tin hot hôm nay là gì?",
-            )
-        with top_right:
-            if st.session_state.get("ui_show_advanced", False):
-                render_overview_board(
-                    health_payload,
-                    health_error,
-                    news_payload,
-                    price_payload,
-                    weather_payloads,
-                )
-            else:
-                with st.expander("Điều phối (tóm tắt)", expanded=True):
-                    render_overview_board(
-                        health_payload,
-                        health_error,
-                        news_payload,
-                        price_payload,
-                        weather_payloads,
-                    )
-
-    with dashboard_tabs[1]:
-        market_col, weather_col = st.columns([1.0, 1.0], gap="large")
-        with market_col:
-            render_price_cards(price_payload, price_error)
-            render_section_actions(
-                key_prefix="price",
-                dataset_title="Giá cả",
-                suggested_question="Giá vàng SJC hôm nay bao nhiêu?",
-            )
-        with weather_col:
-            render_weather_cards(weather_payloads)
-            render_section_actions(
-                key_prefix="weather",
-                dataset_title="Thời tiết",
-                suggested_question="Thời tiết Hải Phòng hôm nay thế nào?",
-            )
-
-    with dashboard_tabs[2]:
-        policy_col, traffic_col = st.columns([1.0, 1.0], gap="large")
-        with policy_col:
-            render_policy_cards(policy_payload, policy_error)
-            render_section_actions(
-                key_prefix="policy",
-                dataset_title="Chính sách",
-                suggested_question="Có chính sách mới nào về giáo dục không?",
-            )
-        with traffic_col:
-            render_traffic_cards(traffic_payload, traffic_error)
-            render_section_actions(
-                key_prefix="traffic",
-                dataset_title="Giao thông",
-                suggested_question="Có tuyến đường nào đang bị cấm không?",
-            )
-
-    st.write("")
-    render_chat_hint()
+        with dashboard_tabs[1]:
+            policy_col, traffic_col = st.columns([1.0, 1.0], gap="large")
+            with policy_col:
+                render_policy_cards(policy_payload, policy_error)
+            with traffic_col:
+                render_traffic_cards(traffic_payload, traffic_error)
 
 
 def sort_price_items(price_payload: dict | None) -> list[dict]:
@@ -1553,12 +1649,20 @@ def render_price_cards(price_payload: dict | None, error_message: str | None) ->
                 str((price_item.get("metadata") or {}).get("unit") or "Không có đơn vị")
             )
             effective_at = escape(format_datetime(str(price_item.get("updated_at") or "")))
-            value = price_item.get("summary") or "Chưa có giá"
+            value = item.get("display_value") or price_item.get("summary") or "Chưa có giá"
+            freshness_note = escape(str(item.get("freshness_note") or ""))
+            freshness_html = (
+                f'<div class="status-pill status-warning">Dữ liệu cũ</div>'
+                f'<div class="mini-copy">{freshness_note}</div>'
+                if item.get("is_stale")
+                else ""
+            )
             card_html = f"""
             <div class="mini-card">
                 <div class="mini-kicker">{source}</div>
                 <div class="mini-title">{display_name}</div>
                 <div class="mini-value">{escape(str(value).split(' · ')[0])}</div>
+                {freshness_html}
                 <div class="mini-copy">
                     {display_unit}<br/>
                     Cập nhật: {effective_at}
@@ -1566,16 +1670,6 @@ def render_price_cards(price_payload: dict | None, error_message: str | None) ->
             </div>
             """
             render_html_block(card_html)
-            render_item_actions(
-                price_item,
-                key_prefix=f"price_card_{index}",
-                origin="dashboard",
-                show_explorer=False,
-                show_source=False,
-                ai_label="Hỏi AI",
-                ai_mode="ask",
-                action_style="menu",
-            )
 
 
 def render_weather_cards(weather_payloads: list[tuple[str, dict | None, str | None]]) -> None:
@@ -1634,16 +1728,6 @@ def render_weather_cards(weather_payloads: list[tuple[str, dict | None, str | No
                 </div>
                 """
                 render_html_block(card_html)
-                render_item_actions(
-                    weather_item,
-                    key_prefix=f"weather_card_{location}",
-                    origin="dashboard",
-                    show_explorer=False,
-                    show_source=False,
-                    ai_label="Hỏi AI",
-                    ai_mode="ask",
-                    action_style="menu",
-                )
 
 
 def render_policy_cards(policy_payload: dict | None, error_message: str | None) -> None:
@@ -1679,14 +1763,6 @@ def render_policy_cards(policy_payload: dict | None, error_message: str | None) 
         </article>
         """
         render_html_block(policy_html)
-        render_item_actions(
-            policy_item,
-            key_prefix=f"policy_card_{item.get('id')}",
-            origin="dashboard",
-            show_explorer=False,
-            show_source=False,
-            action_style="menu",
-        )
 
 
 def render_traffic_cards(traffic_payload: dict | None, error_message: str | None) -> None:
@@ -1719,14 +1795,6 @@ def render_traffic_cards(traffic_payload: dict | None, error_message: str | None
         </article>
         """
         render_html_block(traffic_html)
-        render_item_actions(
-            traffic_item,
-            key_prefix=f"traffic_card_{item.get('id')}",
-            origin="dashboard",
-            show_explorer=False,
-            show_source=False,
-            action_style="menu",
-        )
 
 
 def ensure_chat_state() -> None:
@@ -1815,6 +1883,7 @@ def render_chat_intro() -> None:
 
 
 def render_personalization_panel() -> None:
+    user_id = current_user_id()
     render_html_block(
         """
         <div class="section-shell">
@@ -1822,12 +1891,15 @@ def render_personalization_panel() -> None:
             <div class="mini-title">Feed cá nhân theo chủ đề</div>
             <div class="mini-copy">
                 Chọn chủ đề để hệ thống map sang nguồn đã kiểm soát,
-                cào lại dữ liệu và trả feed riêng cho người dùng demo.
+                cào lại dữ liệu và trả feed riêng cho tài khoản đang dùng.
             </div>
         </div>
         """
     )
-    preferences_payload, preferences_error = fetch_payload("/user/preferences")
+    preferences_payload, preferences_error = fetch_payload(
+        "/user/preferences",
+        params={"user_id": user_id},
+    )
     active_topics = {
         item.get("label")
         for item in (preferences_payload or {}).get("items", [])
@@ -1849,7 +1921,13 @@ def render_personalization_panel() -> None:
             try:
                 post_json(
                     "/user/preferences",
-                    {"topics": [PERSONALIZATION_TOPIC_OPTIONS[label] for label in selected_labels]},
+                    {
+                        "user_id": user_id,
+                        "topics": [
+                            PERSONALIZATION_TOPIC_OPTIONS[label]
+                            for label in selected_labels
+                        ],
+                    },
                 )
                 get_json.clear()
                 st.success("Đã lưu sở thích.")
@@ -1859,7 +1937,7 @@ def render_personalization_panel() -> None:
     with refresh_col:
         if st.button("Cào theo sở thích", key="personalization_refresh", width="stretch"):
             try:
-                result = post_json("/user/preferences/refresh")
+                result = post_json("/user/preferences/refresh", params={"user_id": user_id})
                 get_json.clear()
                 success_count = sum(
                     1
@@ -1874,7 +1952,10 @@ def render_personalization_panel() -> None:
     if preferences_error:
         st.caption(f"Chưa đọc được sở thích: {preferences_error}")
 
-    feed_payload, feed_error = fetch_payload("/user/feed", params={"limit": 5})
+    feed_payload, feed_error = fetch_payload(
+        "/user/feed",
+        params={"user_id": user_id, "limit": 5},
+    )
     if feed_error:
         st.caption(f"Chưa đọc được feed cá nhân: {feed_error}")
         return
@@ -1885,7 +1966,7 @@ def render_personalization_panel() -> None:
         return
 
     st.markdown("#### Tin theo sở thích")
-    for index, item in enumerate(feed_items):
+    for item in feed_items:
         content_item = build_content_item("news", item)
         title = escape(str(content_item.get("title") or "Tin tức"))
         source = escape(format_ui_source_label(str(content_item.get("source") or "")))
@@ -1898,11 +1979,6 @@ def render_personalization_panel() -> None:
                 <span>{source}</span>
             </div>
             """
-        )
-        render_item_actions(
-            content_item,
-            key_prefix=f"personalized_feed_{index}_{content_item.get('internal_id')}",
-            origin="personalization",
         )
 
 
@@ -1972,7 +2048,7 @@ def render_chat_result_items(
         return
 
     st.caption("Mục liên quan")
-    for item_index, item in enumerate(items[:3]):
+    for item in items[:3]:
         source_label = format_ui_source_label(str(item.get("source") or ""))
         title = escape(str(item.get("title") or "Mục dữ liệu"))
         summary = escape(shorten_preview_text(item.get("summary"), limit=130))
@@ -1986,17 +2062,6 @@ def render_chat_result_items(
                 <div class="meta-line">{updated_at}</div>
             </div>
             """
-        )
-        render_item_actions(
-            item,
-            key_prefix=f"{key_prefix}_item_{message_index}_{item_index}",
-            origin="assistant",
-            show_explorer=False,
-            show_source=bool(item.get("url")),
-            ai_label="Tóm tắt lại",
-            action_style="menu",
-            menu_label="Thao tác ▼",
-            button_width="content",
         )
 
 
@@ -2126,21 +2191,15 @@ def render_chat_assistant() -> None:
         else:
             render_chat_messages(key_prefix="popover")
 
-        utility_columns = st.columns([1.1, 1], gap="small")
-        with utility_columns[0]:
-            if st.button("Xóa hội thoại", key="clear_chat_history", width="stretch"):
-                reset_chat_messages(st.session_state["chat_messages"])
-                st.session_state["pending_chat_question"] = None
-                st.session_state["pending_chat_request"] = None
-                st.session_state["chat_feedback"] = (
-                    "success",
-                    "Đã đặt lại hội thoại về trạng thái mặc định.",
-                )
-                st.rerun()
-        with utility_columns[1]:
-            if st.button("Mở workspace AI", key="popover_to_ai_workspace", width="stretch"):
-                queue_navigation("assistant")
-                st.rerun()
+        if st.button("Xóa hội thoại", key="clear_chat_history"):
+            reset_chat_messages(st.session_state["chat_messages"])
+            st.session_state["pending_chat_question"] = None
+            st.session_state["pending_chat_request"] = None
+            st.session_state["chat_feedback"] = (
+                "success",
+                "Đã đặt lại hội thoại về trạng thái mặc định.",
+            )
+            st.rerun()
 
         render_chat_form(
             form_key="popover_chat_form",
@@ -2167,10 +2226,10 @@ def render_chat_hint() -> None:
 
 def render_ai_workspace(health_payload: dict | None) -> None:
     render_page_header(
-        kicker="Trợ lý AI",
-        title="Workspace hỏi đáp trung tâm cho dữ liệu hằng ngày",
+        kicker="AI Copilot for News",
+        title="Trợ lý AI",
         description=(
-            "Hỏi tự nhiên bằng tiếng Việt, xem nguồn liên quan và tiếp tục hội thoại "
+            "Hỏi tự nhiên bằng tiếng Việt, xem nguồn liên quan và tiếp tục phân tích "
             "từ các gợi ý ngắn."
         ),
         badges=[
@@ -2181,9 +2240,8 @@ def render_ai_workspace(health_payload: dict | None) -> None:
             )),
         ],
     )
-    render_detail_panel()
     ensure_chat_state()
-    chat_col, support_col = st.columns([1.35, 0.65], gap="large")
+    chat_col, support_col = st.columns([1.7, 0.9], gap="large")
 
     with chat_col:
         render_html_block(
@@ -2204,25 +2262,15 @@ def render_ai_workspace(health_payload: dict | None) -> None:
         else:
             render_chat_messages(key_prefix="assistant")
 
-        utility_columns = st.columns([1.05, 1], gap="small")
-        with utility_columns[0]:
-            if st.button("Xóa hội thoại", key="assistant_clear_chat", width="stretch"):
-                reset_chat_messages(st.session_state["chat_messages"])
-                st.session_state["pending_chat_question"] = None
-                st.session_state["pending_chat_request"] = None
-                st.session_state["chat_feedback"] = (
-                    "success",
-                    "Đã đặt lại hội thoại về trạng thái mặc định.",
-                )
-                st.rerun()
-        with utility_columns[1]:
-            if st.button("Mở Explorer", key="assistant_to_explorer", width="stretch"):
-                latest_item = get_latest_clickable_item(st.session_state["chat_messages"])
-                if latest_item:
-                    open_item_in_explorer(latest_item)
-                else:
-                    switch_to_data_browser("Tin tức")
-                st.rerun()
+        if st.button("Xóa hội thoại", key="assistant_clear_chat"):
+            reset_chat_messages(st.session_state["chat_messages"])
+            st.session_state["pending_chat_question"] = None
+            st.session_state["pending_chat_request"] = None
+            st.session_state["chat_feedback"] = (
+                "success",
+                "Đã đặt lại hội thoại về trạng thái mặc định.",
+            )
+            st.rerun()
         render_chat_form(
             form_key="assistant_chat_form",
             input_key="assistant_chat_input",
@@ -2230,25 +2278,10 @@ def render_ai_workspace(health_payload: dict | None) -> None:
         )
 
     with support_col:
-        render_chat_intro()
-        st.write("")
-        render_personalization_panel()
-        st.write("")
-        render_chat_suggestion_groups(key_prefix="assistant")
-        st.write("")
-        render_recent_chat_questions(key_prefix="assistant")
-        render_html_block(
-            """
-            <section class="section-shell">
-                <div class="section-kicker">Bạn có thể hỏi gì</div>
-                <h3 class="section-title">Các nhóm câu hỏi đang được hỗ trợ tốt nhất</h3>
-                <p class="section-copy">
-                    Tin hot, giá vàng, tỷ giá, thời tiết theo địa điểm, văn bản chính sách
-                    và giao thông đều đã có intent riêng trong agent hiện tại.
-                </p>
-            </section>
-            """
-        )
+        with st.expander("Câu hỏi gợi ý", expanded=True):
+            render_chat_suggestion_groups(key_prefix="assistant")
+        with st.expander("Cá nhân hóa feed", expanded=False):
+            render_personalization_panel()
 
 
 def render_data_browser(*, technical_scope: bool = False) -> None:
@@ -2259,15 +2292,14 @@ def render_data_browser(*, technical_scope: bool = False) -> None:
     sort_label_key = browser_state_key("sort_label", technical_scope=technical_scope)
     date_from_key = browser_state_key("date_from", technical_scope=technical_scope)
     date_to_key = browser_state_key("date_to", technical_scope=technical_scope)
-    st.markdown("### Data Explorer")
     render_html_block(
         """
-        <section class="section-shell">
-            <div class="section-kicker">Tra cứu sâu hơn</div>
-            <h3 class="section-title">Explorer cho phép lọc dữ liệu mà không cần viết SQL</h3>
+        <section class="filter-bar">
+            <div class="section-kicker">Data browser</div>
+            <h3 class="section-title">Tra cứu dữ liệu đã ingest mà không cần viết SQL.</h3>
             <p class="section-copy">
-                Chọn đúng nhóm dữ liệu, sau đó lọc theo nguồn, địa điểm hoặc item.
-                Khu này phục vụ cả nhu cầu demo dữ liệu nghiệp vụ lẫn debug kỹ thuật nhẹ.
+                Dùng thanh lọc chính để tìm nhanh. Các điều kiện chi tiết nằm trong
+                bộ lọc nâng cao.
             </p>
         </section>
         """
@@ -2282,7 +2314,10 @@ def render_data_browser(*, technical_scope: bool = False) -> None:
     if st.session_state.get(dataset_title_key) not in dataset_map:
         st.session_state[dataset_title_key] = next(iter(dataset_map))
 
-    control_left, control_center, control_right = st.columns([1.2, 1.1, 0.7], gap="large")
+    control_left, control_center, control_right, control_sort = st.columns(
+        [1.15, 1.55, 0.62, 0.9],
+        gap="small",
+    )
     with control_left:
         selected_title = st.selectbox(
             "Chọn nhóm dữ liệu",
@@ -2321,27 +2356,43 @@ def render_data_browser(*, technical_scope: bool = False) -> None:
     }
     if st.session_state.get(sort_label_key) not in sort_label_map:
         st.session_state[sort_label_key] = "Mới nhất trước"
-    selected_sort_label = st.selectbox(
-        "Sắp xếp",
-        options=list(sort_label_map.keys()),
-        key=sort_label_key,
-    )
+    with control_sort:
+        selected_sort_label = st.selectbox(
+            "Sắp xếp",
+            options=list(sort_label_map.keys()),
+            key=sort_label_key,
+        )
     sort_mode = sort_label_map[selected_sort_label]
 
-    time_left, time_center, time_right = st.columns([1, 1, 0.75], gap="small")
-    with time_left:
+    source_bundle = filter_options.get("source_name")
+    source_options = source_bundle["options"] if source_bundle else ["Tất cả"]
+    source_key = browser_state_key("filter_source_name", technical_scope=technical_scope)
+    if st.session_state.get(source_key) not in source_options:
+        st.session_state[source_key] = "Tất cả"
+    source_col, date_from_col, date_to_col, reset_col = st.columns(
+        [1.25, 0.9, 0.9, 0.72],
+        gap="small",
+    )
+    with source_col:
+        st.selectbox(
+            "Nguồn",
+            options=source_options,
+            key=source_key,
+            disabled=source_bundle is None,
+        )
+    with date_from_col:
         date_from = st.text_input(
             "Từ ngày",
             placeholder="YYYY-MM-DD",
             key=date_from_key,
         )
-    with time_center:
+    with date_to_col:
         date_to = st.text_input(
             "Đến ngày",
             placeholder="YYYY-MM-DD",
             key=date_to_key,
         )
-    with time_right:
+    with reset_col:
         st.write("")
         if st.button(
             "Đặt lại lọc",
@@ -2351,24 +2402,30 @@ def render_data_browser(*, technical_scope: bool = False) -> None:
             reset_browser_filters(technical_scope=technical_scope)
             st.rerun()
 
-    filter_columns = st.columns(4, gap="small")
-    for column, field in zip(
-        filter_columns,
-        BROWSER_FILTER_FIELDS,
-        strict=False,
-    ):
-        option_bundle = filter_options.get(field)
-        options = option_bundle["options"] if option_bundle else ["Tất cả"]
-        key = browser_state_key(f"filter_{field}", technical_scope=technical_scope)
-        if st.session_state.get(key) not in options:
-            st.session_state[key] = "Tất cả"
-        with column:
-            st.selectbox(
-                option_bundle["label"] if option_bundle else field,
-                options=options,
-                key=key,
-                disabled=option_bundle is None,
-            )
+    with st.expander("Bộ lọc nâng cao", expanded=False):
+        advanced_fields = [
+            field
+            for field in BROWSER_FILTER_FIELDS
+            if field != "source_name"
+        ]
+        filter_columns = st.columns(len(advanced_fields), gap="small")
+        for column, field in zip(
+            filter_columns,
+            advanced_fields,
+            strict=False,
+        ):
+            option_bundle = filter_options.get(field)
+            options = option_bundle["options"] if option_bundle else ["Tất cả"]
+            key = browser_state_key(f"filter_{field}", technical_scope=technical_scope)
+            if st.session_state.get(key) not in options:
+                st.session_state[key] = "Tất cả"
+            with column:
+                st.selectbox(
+                    option_bundle["label"] if option_bundle else field,
+                    options=options,
+                    key=key,
+                    disabled=option_bundle is None,
+                )
 
     structured_filters = {
         field: st.session_state.get(
@@ -2413,56 +2470,6 @@ def render_data_browser(*, technical_scope: bool = False) -> None:
         dataframe = dataframe[display_columns]
 
     st.dataframe(dataframe, width="stretch", height=420)
-    detail_item = None
-    if selected_dataset.key in {
-        "articles",
-        "price_snapshots",
-        "weather_snapshots",
-        "policy_documents",
-        "traffic_events",
-    }:
-        detail_choice_key = browser_state_key("detail_record", technical_scope=technical_scope)
-        picker_options = {
-            build_record_picker_label(selected_dataset.key, record): record
-            for record in records[: min(len(records), 20)]
-        }
-        if st.session_state.get(detail_choice_key) not in {"", *picker_options.keys()}:
-            st.session_state[detail_choice_key] = ""
-        selected_record_label = st.selectbox(
-            "Chọn một bản ghi trong preview để xem kỹ hơn",
-            options=["", *picker_options.keys()],
-            key=detail_choice_key,
-        )
-        if selected_record_label:
-            detail_item = build_content_item_from_dataset_record(
-                selected_dataset.key,
-                picker_options[selected_record_label],
-            )
-
-    if detail_item:
-        detail_source = escape(format_ui_source_label(str(detail_item.get("source") or "")))
-        detail_title = escape(str(detail_item.get("title") or "Bản ghi chi tiết"))
-        detail_summary = escape(shorten_preview_text(detail_item.get("summary"), limit=210))
-        detail_updated = escape(format_datetime(str(detail_item.get("updated_at") or "")))
-        render_html_block(
-            f"""
-            <div class="feature-card">
-                <div class="mini-kicker">{detail_source}</div>
-                <div class="feature-title">{detail_title}</div>
-                <p class="feature-summary">{detail_summary}</p>
-                <div class="meta-line">{detail_updated}</div>
-            </div>
-            """
-        )
-        render_item_actions(
-            detail_item,
-            key_prefix=f"explorer_detail_{selected_dataset.key}",
-            origin="explorer",
-            show_explorer=False,
-            show_source=bool(detail_item.get("url")),
-            action_style="menu",
-        )
-
     st.download_button(
         label="Tải CSV preview",
         data=dataframe.to_csv(index=False).encode("utf-8"),
@@ -2474,18 +2481,15 @@ def render_data_browser(*, technical_scope: bool = False) -> None:
 def render_explorer_workspace(dataset_overview: list[dict]) -> None:
     counts = dataset_count_map(dataset_overview)
     render_page_header(
-        kicker="Explorer",
-        title="Tra cứu dữ liệu chi tiết theo nhóm nghiệp vụ hoặc bảng kỹ thuật",
-        description=(
-            "Lọc theo nguồn, địa điểm, mặt hàng, thời gian và xuất CSV preview khi cần."
-        ),
+        kicker="Data Browser",
+        title="Explorer",
+        description="Tra cứu dữ liệu đã ingest mà không cần viết SQL.",
         badges=[
             ("Tin tức", format_record_count(counts.get("articles", 0))),
             ("Giá", format_record_count(counts.get("price_snapshots", 0))),
             ("Traffic", format_record_count(counts.get("traffic_events", 0))),
         ],
     )
-    render_detail_panel()
     explorer_tabs = st.tabs(["Dữ liệu nghiệp vụ", "Bảng kỹ thuật"])
     with explorer_tabs[0]:
         render_data_browser(technical_scope=False)
@@ -2494,21 +2498,11 @@ def render_explorer_workspace(dataset_overview: list[dict]) -> None:
 
 
 def render_system_operator_panel() -> None:
-    render_html_block(
-        """
-        <section class="section-shell">
-            <div class="section-kicker">Runbook nhanh</div>
-            <h3 class="section-title">Các lệnh thao tác local thường dùng</h3>
-            <p class="section-copy">
-                Đây là nhóm lệnh thao tác an toàn cho demo local khi cần làm mới dữ liệu
-                hoặc kiểm tra scheduler mà không phải tra README.
-            </p>
-        </section>
-        """
-    )
-    st.code(".venv/bin/python scripts/refresh_live_data.py", language="bash")
-    st.code(".venv/bin/python scripts/run_scheduler.py --run-once", language="bash")
-    st.code(".venv/bin/python scripts/run_cleanup.py", language="bash")
+    with st.expander("Runbook vận hành local", expanded=False):
+        st.caption("Các lệnh thường dùng khi cần refresh hoặc kiểm tra scheduler.")
+        st.code(".venv/bin/python scripts/refresh_live_data.py", language="bash")
+        st.code(".venv/bin/python scripts/run_scheduler.py --run-once", language="bash")
+        st.code(".venv/bin/python scripts/run_cleanup.py", language="bash")
 
 
 def render_system_workspace(
@@ -2519,13 +2513,9 @@ def render_system_workspace(
     dataset_overview_error: str | None,
 ) -> None:
     render_page_header(
-        kicker="Hệ thống",
-        title="Runtime status, scheduler health và góc nhìn vận hành",
-        description=(
-            "Phần này tách riêng hoàn toàn khỏi dashboard chính để người kỹ thuật kiểm tra "
-            "database runtime, trạng thái source, scheduler và dữ liệu nền "
-            "mà không làm rối phần demo."
-        ),
+        kicker="Operations",
+        title="System Health",
+        description="Theo dõi runtime, scheduler, nguồn dữ liệu và retrieval.",
         badges=[
             ("Database", format_database_driver_label(
                 health_payload.get("database_driver") if health_payload else None
@@ -2534,30 +2524,15 @@ def render_system_workspace(
             ("Retrieval", "Bật" if settings.experimental_retrieval_enabled else "Tắt"),
         ],
     )
-    top_left, top_right = st.columns([0.9, 1.1], gap="large")
-    with top_left:
-        if st.session_state.get("ui_show_advanced", False):
-            render_system_status(health_payload, health_error)
-        else:
-            with st.expander("Tình trạng hệ thống (chi tiết)", expanded=False):
-                render_system_status(health_payload, health_error)
-    with top_right:
-        if st.session_state.get("ui_show_advanced", False):
-            render_source_health()
-        else:
-            with st.expander("Sức khỏe nguồn (chi tiết)", expanded=False):
-                render_source_health()
-
+    render_system_status(health_payload, health_error)
     st.write("")
-    bottom_left, bottom_right = st.columns([1.0, 0.9], gap="large")
-    with bottom_left:
-        if st.session_state.get("ui_show_advanced", False):
-            render_data_volume_board(dataset_overview, dataset_overview_error)
-        else:
-            with st.expander("Quy mô dữ liệu (chi tiết)", expanded=False):
-                render_data_volume_board(dataset_overview, dataset_overview_error)
-    with bottom_right:
-        render_system_operator_panel()
+    with st.expander("Sức khỏe nguồn dữ liệu", expanded=True):
+        render_source_health()
+    st.write("")
+    with st.expander("Quy mô dữ liệu hiện có", expanded=False):
+        render_data_volume_board(dataset_overview, dataset_overview_error)
+    st.write("")
+    render_system_operator_panel()
 
 
 st.set_page_config(

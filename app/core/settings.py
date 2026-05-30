@@ -50,6 +50,8 @@ class Settings:
     gemini_model: str
     gemini_timeout_seconds: int
     api_base_url: str
+    ssi_consumer_id: str | None
+    ssi_consumer_secret: str | None
     experimental_retrieval_enabled: bool
     experimental_retrieval_model: str
     experimental_retrieval_min_score: float
@@ -93,6 +95,8 @@ def get_settings() -> Settings:
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
         gemini_timeout_seconds=int(os.getenv("GEMINI_TIMEOUT_SECONDS", "20")),
         api_base_url=os.getenv("API_BASE_URL", "http://localhost:8000"),
+        ssi_consumer_id=os.getenv("SSI_CONSUMER_ID") or None,
+        ssi_consumer_secret=os.getenv("SSI_CONSUMER_SECRET") or None,
         experimental_retrieval_enabled=_as_bool(
             os.getenv("EXPERIMENTAL_RETRIEVAL_ENABLED"), False
         ),

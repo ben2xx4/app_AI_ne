@@ -8,6 +8,8 @@ from app.services.news_service import NewsService
 from app.services.personalization_service import PersonalizationService
 from app.services.policy_service import PolicyService
 from app.services.price_service import PriceService
+from app.services.stock_quote_service import StockQuoteService
+from app.services.topic_ingestion_service import TopicIngestionService
 from app.services.traffic_service import TrafficService
 from app.services.weather_service import WeatherService
 
@@ -19,9 +21,11 @@ class FallbackAgent:
         self.news_service = NewsService(db)
         self.personalization_service = PersonalizationService(db)
         self.price_service = PriceService(db)
+        self.stock_quote_service = StockQuoteService()
         self.weather_service = WeatherService(db)
         self.policy_service = PolicyService(db)
         self.traffic_service = TrafficService(db)
+        self.topic_ingestion = TopicIngestionService(db)
 
     def answer(self, question: str) -> dict:
         intent = self.router.detect(question)
@@ -77,11 +81,15 @@ class FallbackAgent:
                 limit=intent.limit or 5
             )
         if intent.intent == "hot_news":
-            return "get_hot_news", self.news_service.get_hot_news(
+            topic_refresh = self._refresh_topic(intent.query)
+            payload = self.news_service.get_hot_news(
                 limit=intent.limit or 5,
                 location=intent.location,
                 query=intent.query,
+                source_names=self._topic_source_names(topic_refresh),
             )
+            payload["topic_refresh"] = topic_refresh
+            return "get_hot_news", payload
         if intent.intent == "price_lookup":
             return "get_latest_price", self.price_service.get_latest_price(
                 item_name=intent.item_name
@@ -89,6 +97,10 @@ class FallbackAgent:
         if intent.intent == "price_compare":
             return "compare_price", self.price_service.compare_price(
                 item_name=intent.item_name or "gia-vang-sjc"
+            )
+        if intent.intent == "stock_price_lookup":
+            return "get_stock_quote", self.stock_quote_service.get_latest_quote(
+                intent.stock_symbol or ""
             )
         if intent.intent == "weather_lookup":
             if intent.query == "warning":
@@ -116,8 +128,36 @@ class FallbackAgent:
                 focus=intent.focus,
             )
         if intent.intent == "source_compare":
-            return "search_news", self.news_service.compare_sources(query=intent.query or "tin hot")
-        return "search_news", self.news_service.summarize_topic(query=intent.query)
+            topic_refresh = self._refresh_topic(intent.query)
+            payload = self.news_service.compare_sources(
+                query=intent.query or "tin hot",
+                source_names=self._topic_source_names(topic_refresh),
+            )
+            payload["topic_refresh"] = topic_refresh
+            return "search_news", payload
+        topic_refresh = self._refresh_topic(intent.query)
+        payload = self.news_service.summarize_topic(
+            query=intent.query,
+            source_names=self._topic_source_names(topic_refresh),
+        )
+        payload["topic_refresh"] = topic_refresh
+        return "search_news", payload
+
+    def _refresh_topic(self, query: str | None) -> dict | None:
+        try:
+            return self.topic_ingestion.refresh_for_query(query)
+        except Exception as exc:
+            return {
+                "refreshed": False,
+                "reason": "refresh_failed",
+                "error": str(exc),
+            }
+
+    @staticmethod
+    def _topic_source_names(topic_refresh: dict | None) -> list[str] | None:
+        if not topic_refresh:
+            return None
+        return topic_refresh.get("source_names") or None
 
     def _format_answer(self, intent: IntentResult, payload: dict) -> str:
         if intent.intent == "smalltalk":
@@ -221,13 +261,24 @@ class FallbackAgent:
                 heading = f"Tin hot về {requested_topic}:"
             elif payload.get("requested_location"):
                 heading = f"Tin hot tại {payload['requested_location']}:"
-            return self._format_bulleted_section(heading, titles)
+            return self._with_topic_refresh_note(
+                payload,
+                self._format_bulleted_section(heading, titles),
+            )
         if intent.intent == "price_lookup":
             items = payload.get("items", [])
             if not items:
                 return "Hiện chưa có dữ liệu giá mới nhất."
             item = items[0]
             value = item.get("display_value") or item.get("sell_price") or item.get("buy_price")
+            if item.get("is_stale"):
+                return (
+                    f"Hệ thống chưa có giá live mới cho "
+                    f"{item.get('display_name') or item['item_name']}. "
+                    f"Bản ghi gần nhất là {value}, cập nhật lúc "
+                    f"{item.get('effective_at')}. "
+                    f"{item.get('freshness_note') or ''}"
+                ).strip()
             return (
                 f"{item.get('display_name') or item['item_name']} hiện có mức giá "
                 f"{value}"
@@ -242,12 +293,34 @@ class FallbackAgent:
                 or current.get("sell_price")
                 or current.get("buy_price")
             )
+            if current.get("is_stale"):
+                return (
+                    f"Hệ thống chưa có dữ liệu mới để so sánh "
+                    f"{display_name}. Bản ghi gần nhất là {value}, cập nhật lúc "
+                    f"{current.get('effective_at')}. "
+                    f"{current.get('freshness_note') or ''}"
+                ).strip()
             delta = payload.get("delta")
             if delta is None:
                 return f"{display_name} hiện ở mức {value}, chưa có bản ghi trước để so sánh."
             return (
                 f"{display_name} hiện ở mức {value}, "
                 f"xu hướng {payload['trend']} {payload.get('display_delta') or abs(delta)}."
+            )
+        if intent.intent == "stock_price_lookup":
+            if not payload.get("configured"):
+                return (
+                    f"Chưa thể lấy giá cổ phiếu {payload.get('symbol')}. "
+                    f"{payload.get('message')} "
+                    "Bạn vẫn có thể hỏi: Có gì mới về chứng khoán?"
+                )
+            if not payload.get("found"):
+                return f"Không tìm thấy giá cổ phiếu {payload.get('symbol')} từ SSI FastConnect."
+            return (
+                f"Cổ phiếu {payload.get('symbol')} có giá đóng cửa "
+                f"{payload.get('display_close_price')}, ngày {payload.get('trading_date')} "
+                f"lúc {payload.get('time')}. Nguồn: SSI FastConnect Data. "
+                "Thông tin chỉ dùng để tham khảo, không phải khuyến nghị đầu tư."
             )
         if intent.intent == "weather_lookup":
             if payload.get("warning_query"):
@@ -332,7 +405,10 @@ class FallbackAgent:
                     "Thử hỏi: Báo nào đang nói nhiều về giáo dục?",
                 ],
             )
-        return self._format_bulleted_section("Tóm tắt nhanh:", lines[:5])
+        return self._with_topic_refresh_note(
+            payload,
+            self._format_bulleted_section("Tóm tắt nhanh:", lines[:5]),
+        )
 
     def _format_bulleted_section(self, title: str, lines: list[str]) -> str:
         cleaned_lines = [line.strip() for line in lines if line and line.strip()]
@@ -342,6 +418,16 @@ class FallbackAgent:
 
     def _format_guided_empty_state(self, title: str, suggestions: list[str]) -> str:
         return self._format_bulleted_section(title, suggestions)
+
+    def _with_topic_refresh_note(self, payload: dict, answer: str) -> str:
+        refresh = payload.get("topic_refresh") or {}
+        if not refresh.get("refreshed"):
+            return answer
+        success_count = sum(
+            1 for summary in refresh.get("summaries", []) if summary.get("status") == "success"
+        )
+        label = refresh.get("label") or "chủ đề"
+        return f"Đã cập nhật dữ liệu {label} từ {success_count} nguồn.\n{answer}"
 
     def _extract_sources(self, payload: dict) -> list[str]:
         if "items" in payload:

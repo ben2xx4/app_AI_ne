@@ -1,9 +1,20 @@
 from fastapi import APIRouter
 
-from app.api.routes import chat, health, news, personalization, policies, prices, traffic, weather
+from app.api.routes import (
+    auth,
+    chat,
+    health,
+    news,
+    personalization,
+    policies,
+    prices,
+    traffic,
+    weather,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
+api_router.include_router(auth.router, tags=["auth"])
 api_router.include_router(news.router, tags=["news"])
 api_router.include_router(personalization.router, tags=["personalization"])
 api_router.include_router(prices.router, tags=["prices"])

@@ -152,6 +152,48 @@ Mục tiêu:
 - `app/ui/source_health.py`
 - `scripts/smoke_ui_browser.py`
 
+## Redesign HotNews AI briefing
+Giao diện hiện tại đã được tinh chỉnh theo phong cách AI News Briefing Dashboard:
+
+- hero dashboard rút gọn thành branding `HotNews AI`
+- có quick ask để chuyển trực tiếp sang Trợ lý AI
+- có 4 KPI card cho tin tức, nguồn briefing, tin mới nhất và trạng thái dữ liệu
+- khu tin nổi bật dùng layout hai cột: feed chính và `AI Summary`
+- các nhóm giá, thời tiết, chính sách, giao thông được gom vào tab gọn hơn
+- Explorer dùng filter bar tối giản và đưa điều kiện chi tiết vào `Bộ lọc nâng cao`
+- System Health hiển thị 6 card: API, database, chat, retrieval, scheduler và sources
+- CSS cuối `app/ui/styles.py` dùng palette sáng với accent `#2563eb`
+
+## Tài khoản người dùng
+Sidebar có khu `Tài khoản` cho phép:
+
+- đăng ký bằng tên hiển thị, email và mật khẩu
+- đăng nhập bằng email và mật khẩu
+- đăng xuất
+- dùng feed sở thích theo tài khoản đang đăng nhập
+
+Người chưa đăng nhập vẫn có thể dùng dashboard, Explorer và chat ở chế độ khách.
+Mật khẩu được hash bằng `PBKDF2-HMAC-SHA256`, không lưu plain text.
+
+API mới:
+
+- `POST /auth/register`
+- `POST /auth/login`
+
+Migration mới:
+
+- `alembic/versions/0003_users.py`
+
+## Tinh giản giao diện
+Giao diện dark theme hiện ưu tiên đọc nhanh và giảm số thao tác phụ:
+
+- card dashboard chỉ hiển thị thông tin, không còn menu `Thao tác`
+- bỏ các CTA `Xem chi tiết`, `Tóm tắt bằng AI`, `Mở Explorer` khỏi card và kết quả chat
+- dashboard chỉ giữ briefing, hỏi nhanh, KPI và 2 tab dữ liệu bổ sung
+- Explorer chỉ giữ filter, bảng preview và tải CSV
+- sidebar chỉ giữ điều hướng, hỏi nhanh và runtime trong expander
+- form auth mặc định thu gọn sau nút `Đăng nhập / đăng ký`
+
 ## Giới hạn hiện tại
 - Vẫn là `Streamlit`, nên một số tương tác nâng cao của web app thật còn hạn chế
 - Avatar chat nổi vẫn phụ thuộc vào CSS theo DOM hiện tại của Streamlit

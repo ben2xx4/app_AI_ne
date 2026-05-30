@@ -1887,8 +1887,978 @@ def render_styles() -> None:
                 width: 13.5rem;
             }
         }
+
+        /* HotNews AI redesign: lớp override cuối cùng quyết định giao diện thực tế. */
+        :root {
+            --bg: #f8fafc;
+            --ink: #0f172a;
+            --muted: #64748b;
+            --paper: #ffffff;
+            --line: #e2e8f0;
+            --accent: #2563eb;
+            --accent-soft: #eff6ff;
+            --support: #2563eb;
+            --support-soft: #eff6ff;
+            --success: #16a34a;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --deep: #172554;
+            --shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+            --shadow-hover: 0 14px 30px rgba(15, 23, 42, 0.08);
+            --radius-lg: 20px;
+            --radius-md: 16px;
+        }
+
+        html,
+        body,
+        [class*="css"] {
+            font-family: Inter, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        }
+
+        .stApp {
+            background: var(--bg);
+            color: var(--ink);
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 1480px;
+            margin: 0 auto;
+        }
+
+        [data-testid="stSidebar"] {
+            background: #ffffff;
+            border-right: 1px solid var(--line);
+        }
+
+        [data-testid="stAppViewContainer"] > .main .block-container {
+            max-width: 1480px;
+            padding-top: 1.2rem;
+            padding-bottom: 3rem;
+        }
+
+        .hero-shell,
+        .page-shell,
+        .section-shell,
+        .quickstart-shell,
+        .system-shell,
+        .mode-shell,
+        .card-surface,
+        .detail-shell,
+        .filter-bar,
+        .command-bar-shell {
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            background: var(--paper);
+            box-shadow: var(--shadow);
+        }
+
+        .hero-shell {
+            padding: 1.5rem 1.65rem;
+            border-top: 1px solid var(--line);
+            background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.4fr) minmax(17rem, 0.7fr);
+            gap: 1.5rem;
+            align-items: end;
+            margin-top: 0.75rem;
+        }
+
+        .hero-title {
+            margin: 0;
+            color: var(--ink);
+            font-size: clamp(2rem, 3.2vw, 3.15rem);
+            line-height: 1;
+            letter-spacing: -0.06em !important;
+        }
+
+        .hero-copy {
+            max-width: 46rem;
+            margin-top: 0.65rem;
+            color: var(--muted);
+            font-size: 1.04rem;
+            line-height: 1.7;
+        }
+
+        .hero-runtime {
+            padding: 1rem;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.84);
+        }
+
+        .hero-runtime-copy {
+            margin: 0.7rem 0 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+            line-height: 1.5;
+        }
+
+        .page-shell {
+            padding: 1.25rem 1.4rem;
+        }
+
+        .page-title {
+            color: var(--ink);
+            font-size: 1.7rem;
+            letter-spacing: -0.035em !important;
+        }
+
+        .page-copy,
+        .section-copy,
+        .command-bar-copy {
+            color: var(--muted);
+            line-height: 1.65;
+        }
+
+        .section-shell,
+        .filter-bar {
+            padding: 1.15rem 1.2rem;
+        }
+
+        .section-kicker,
+        .hero-eyebrow,
+        .mini-kicker {
+            display: inline-flex;
+            align-items: center;
+            width: auto;
+            padding: 0.25rem 0.58rem;
+            border: 1px solid #dbeafe;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .section-title {
+            margin-top: 0.45rem;
+            color: var(--ink);
+            font-size: 1.2rem;
+            letter-spacing: -0.025em !important;
+        }
+
+        .command-bar-shell {
+            padding: 1.05rem 1.2rem 0.45rem;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fbff 100%);
+        }
+
+        .command-bar-title {
+            margin-top: 0.42rem;
+            color: var(--ink);
+            font-size: 1.12rem;
+            font-weight: 800;
+        }
+
+        .command-bar-copy {
+            margin: 0.25rem 0 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.9rem;
+        }
+
+        .kpi-card {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            min-width: 0;
+            padding: 1rem;
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: var(--shadow);
+            transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+        }
+
+        .kpi-card:hover,
+        .feature-card:hover,
+        .mini-card:hover,
+        .source-card:hover {
+            border-color: #bfdbfe;
+            box-shadow: var(--shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        .kpi-icon {
+            width: 2.65rem;
+            height: 2.65rem;
+            border-radius: 12px;
+        }
+
+        .kpi-label {
+            color: var(--muted);
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .kpi-value {
+            margin-top: 0.2rem;
+            color: var(--ink);
+            font-size: 1.28rem;
+            font-weight: 800;
+        }
+
+        .kpi-copy {
+            margin-top: 0.18rem;
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+
+        .briefing-grid,
+        .assistant-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 0.72fr);
+            gap: 1rem;
+            align-items: start;
+        }
+
+        .briefing-side-panel {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+        }
+
+        .briefing-block {
+            margin-top: 1rem;
+            padding-top: 0.95rem;
+            border-top: 1px solid var(--line);
+        }
+
+        .briefing-label {
+            margin-bottom: 0.6rem;
+            color: var(--muted);
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .tag-row,
+        .metadata-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+
+        .tag-pill,
+        .status-pill,
+        .status-chip,
+        .detail-meta-pill,
+        .spotlight-meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.36rem 0.62rem;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: #ffffff;
+            color: var(--muted);
+            font-size: 0.76rem;
+            font-weight: 700;
+        }
+
+        .status-chip strong {
+            color: var(--accent);
+        }
+
+        .source-stack {
+            display: grid;
+            gap: 0.48rem;
+        }
+
+        .source-card {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.68rem 0.72rem;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #ffffff;
+            color: var(--muted);
+            font-size: 0.82rem;
+            transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+        }
+
+        .source-card strong {
+            color: var(--accent);
+            white-space: nowrap;
+        }
+
+        .feature-card,
+        .mini-card,
+        .spotlight-card,
+        .news-stack-card,
+        .quick-action-card,
+        .system-card,
+        .health-card,
+        .attention-card,
+        .signal-card,
+        .chat-result-card {
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: var(--shadow);
+        }
+
+        .feature-card,
+        .mini-card {
+            padding: 1rem;
+            transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+        }
+
+        .spotlight-card {
+            border-left: 4px solid var(--accent);
+            background: #ffffff;
+        }
+
+        .spotlight-label {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .spotlight-title,
+        .feature-title,
+        .news-stack-title,
+        .mini-title {
+            color: var(--ink);
+        }
+
+        .spotlight-summary,
+        .feature-summary,
+        .mini-copy,
+        .meta-line {
+            color: var(--muted);
+        }
+
+        .system-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .system-card.system-good,
+        .health-card.health-good {
+            border-color: #bbf7d0;
+            background: #f0fdf4;
+        }
+
+        .system-card.system-warm,
+        .health-card.health-warn {
+            border-color: #fde68a;
+            background: #fffbeb;
+        }
+
+        .health-card.health-danger {
+            border-color: #fecaca;
+            background: #fef2f2;
+        }
+
+        .filter-bar {
+            margin-bottom: 0.85rem;
+        }
+
+        div.stButton > button,
+        div[data-testid="stFormSubmitButton"] > button,
+        div.stDownloadButton > button {
+            min-height: 2.6rem;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #ffffff;
+            color: var(--ink);
+            box-shadow: none;
+            font-weight: 700;
+        }
+
+        div.stButton > button:hover,
+        div[data-testid="stFormSubmitButton"] > button:hover,
+        div.stDownloadButton > button:hover {
+            border-color: #bfdbfe;
+            background: var(--accent-soft);
+            color: var(--accent);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08);
+            transform: none;
+        }
+
+        [data-testid="stSidebar"] div.stButton > button {
+            border-radius: 10px;
+            background: #ffffff;
+            color: var(--muted);
+        }
+
+        [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+            border-color: #bfdbfe;
+            background: var(--accent-soft);
+            color: var(--accent);
+            box-shadow: none;
+        }
+
+        [data-testid="stTabs"] button {
+            border-radius: 10px;
+            border-color: transparent;
+            background: transparent;
+            color: var(--muted);
+        }
+
+        [data-testid="stTabs"] button[aria-selected="true"] {
+            border-color: #bfdbfe;
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        div[data-testid="stChatMessage"] {
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+            border-color: #dbeafe;
+            background: #f8fbff;
+        }
+
+        div[data-testid="stPopover"] {
+            right: 1.25rem;
+            bottom: 1.25rem;
+        }
+
+        div[data-testid="stPopover"] button,
+        div[data-testid="stPopover"] [role="button"] {
+            width: 4rem !important;
+            min-width: 4rem !important;
+            max-width: 4rem !important;
+            height: 4rem !important;
+            min-height: 4rem !important;
+            max-height: 4rem !important;
+            border-color: #ffffff !important;
+            background: var(--accent);
+            box-shadow: 0 12px 24px rgba(37, 99, 235, 0.2);
+        }
+
+        div[data-testid="stPopover"] button:hover,
+        div[data-testid="stPopover"] [role="button"]:hover {
+            background: #1d4ed8;
+        }
+
+        @media (max-width: 1000px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .system-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 760px) {
+            [data-testid="stAppViewContainer"] > .main .block-container {
+                padding: 0.85rem 0.75rem 2.5rem;
+            }
+
+            .hero-grid,
+            .briefing-grid,
+            .assistant-grid,
+            .kpi-grid,
+            .system-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .hero-shell,
+            .page-shell,
+            .section-shell,
+            .filter-bar,
+            .command-bar-shell {
+                padding: 1rem;
+                border-radius: 16px;
+            }
+
+            .hero-title {
+                font-size: 2.15rem;
+            }
+
+            div[data-testid="stPopover"] {
+                right: 0.75rem;
+                bottom: 0.75rem;
+            }
+
+            div[data-testid="stPopover"] button,
+            div[data-testid="stPopover"] [role="button"] {
+                width: 3.45rem !important;
+                min-width: 3.45rem !important;
+                max-width: 3.45rem !important;
+                height: 3.45rem !important;
+                min-height: 3.45rem !important;
+                max-height: 3.45rem !important;
+            }
+        }
+
+        /* Compact palette: ít màu hơn, giảm độ nổi để đọc nhanh hơn. */
+        :root {
+            --bg: #f7f8fa;
+            --ink: #172033;
+            --muted: #667085;
+            --paper: #ffffff;
+            --line: #e5e7eb;
+            --accent: #0f766e;
+            --accent-soft: #f0fdfa;
+            --support: #0f766e;
+            --support-soft: #f0fdfa;
+            --deep: #134e4a;
+            --shadow: 0 4px 14px rgba(15, 23, 42, 0.035);
+            --shadow-hover: 0 8px 20px rgba(15, 23, 42, 0.07);
+        }
+
+        [data-testid="stAppViewContainer"] > .main .block-container {
+            padding-top: 0.9rem;
+        }
+
+        .hero-shell {
+            padding: 1.15rem 1.3rem;
+            background: #ffffff;
+        }
+
+        .hero-title {
+            font-size: clamp(1.85rem, 2.8vw, 2.6rem);
+        }
+
+        .hero-copy {
+            margin-top: 0.45rem;
+            font-size: 0.96rem;
+        }
+
+        .hero-runtime {
+            padding: 0.78rem;
+            background: #fbfcfd;
+        }
+
+        .page-shell,
+        .section-shell,
+        .filter-bar {
+            padding: 0.95rem 1rem;
+        }
+
+        .page-title {
+            font-size: 1.5rem;
+        }
+
+        .section-title {
+            font-size: 1.1rem;
+        }
+
+        .section-copy,
+        .page-copy {
+            font-size: 0.9rem;
+        }
+
+        .kpi-grid {
+            gap: 0.7rem;
+        }
+
+        .kpi-card {
+            gap: 0.7rem;
+            padding: 0.82rem;
+        }
+
+        .kpi-value {
+            font-size: 1.12rem;
+        }
+
+        .feature-card,
+        .mini-card,
+        .spotlight-card,
+        .news-stack-card,
+        .system-card,
+        .health-card,
+        .attention-card,
+        .signal-card {
+            border-radius: 14px;
+        }
+
+        .mini-card {
+            min-height: 126px;
+        }
+
+        .sidebar-shell {
+            margin-bottom: 0.7rem;
+            padding: 0.82rem;
+            border-radius: 12px;
+            box-shadow: none;
+        }
+
+        .sidebar-brand {
+            color: var(--ink);
+            font-size: 1.05rem;
+            font-weight: 850;
+            letter-spacing: -0.03em !important;
+        }
+
+        .account-card {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.68rem;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            background: #ffffff;
+        }
+
+        .account-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 2rem;
+            height: 2rem;
+            border-radius: 50%;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 0.85rem;
+            font-weight: 800;
+        }
+
+        .account-copy {
+            display: grid;
+            min-width: 0;
+            gap: 0.08rem;
+        }
+
+        .account-copy strong,
+        .account-copy span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .account-copy strong {
+            color: var(--ink);
+            font-size: 0.84rem;
+        }
+
+        .account-copy span {
+            color: var(--muted);
+            font-size: 0.74rem;
+        }
+
+        [data-testid="stSidebar"] div.stButton > button[kind="primary"] {
+            border-color: #ccfbf1;
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        [data-testid="stTabs"] button[aria-selected="true"] {
+            border-color: #ccfbf1;
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        div.stButton > button:hover,
+        div[data-testid="stFormSubmitButton"] > button:hover,
+        div.stDownloadButton > button:hover {
+            border-color: #99f6e4;
+            background: var(--accent-soft);
+            color: var(--accent);
+            box-shadow: 0 4px 12px rgba(15, 118, 110, 0.08);
+        }
+
+        div[data-testid="stPopover"] button,
+        div[data-testid="stPopover"] [role="button"] {
+            background: var(--accent);
+            box-shadow: 0 10px 20px rgba(15, 118, 110, 0.18);
+        }
+
+        div[data-testid="stPopover"] button:hover,
+        div[data-testid="stPopover"] [role="button"]:hover {
+            background: var(--deep);
+        }
+
+        /* Dark theme override: tăng tương phản để chữ luôn đọc rõ. */
+        :root {
+            --bg: #0b1120;
+            --ink: #f8fafc;
+            --muted: #cbd5e1;
+            --paper: #111827;
+            --line: #334155;
+            --accent: #2dd4bf;
+            --accent-soft: rgba(45, 212, 191, 0.12);
+            --support: #2dd4bf;
+            --support-soft: rgba(45, 212, 191, 0.12);
+            --deep: #0f766e;
+            --shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+            --shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.28);
+        }
+
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stAppViewContainer"] > .main {
+            background: var(--bg);
+            color: var(--ink);
+        }
+
+        [data-testid="stSidebar"] {
+            background: #0f172a;
+            border-right-color: var(--line);
+        }
+
+        .hero-shell,
+        .page-shell,
+        .section-shell,
+        .quickstart-shell,
+        .system-shell,
+        .mode-shell,
+        .card-surface,
+        .detail-shell,
+        .filter-bar,
+        .command-bar-shell,
+        .hero-runtime,
+        .sidebar-shell,
+        .account-card,
+        .kpi-card,
+        .feature-card,
+        .mini-card,
+        .spotlight-card,
+        .news-stack-card,
+        .quick-action-card,
+        .system-card,
+        .health-card,
+        .attention-card,
+        .signal-card,
+        .chat-result-card,
+        .source-card {
+            border-color: var(--line);
+            background: var(--paper);
+            color: var(--ink);
+        }
+
+        .hero-shell,
+        .command-bar-shell,
+        .briefing-side-panel {
+            background: linear-gradient(135deg, #111827 0%, #172033 100%);
+        }
+
+        .hero-title,
+        .page-title,
+        .section-title,
+        .sidebar-brand,
+        .sidebar-title,
+        .mini-title,
+        .mini-value,
+        .feature-title,
+        .spotlight-title,
+        .news-stack-title,
+        .kpi-value,
+        .command-bar-title,
+        .signal-value,
+        .system-value,
+        .attention-source,
+        .chat-result-title,
+        .account-copy strong {
+            color: var(--ink);
+        }
+
+        .hero-copy,
+        .page-copy,
+        .section-copy,
+        .sidebar-copy,
+        .mini-copy,
+        .feature-summary,
+        .spotlight-summary,
+        .meta-line,
+        .signal-copy,
+        .system-meta,
+        .attention-meta,
+        .health-copy,
+        .command-bar-copy,
+        .hero-runtime-copy,
+        .account-copy span,
+        .source-card {
+            color: var(--muted);
+        }
+
+        .section-kicker,
+        .hero-eyebrow,
+        .mini-kicker,
+        .tag-pill,
+        .status-pill,
+        .mode-badge {
+            border-color: rgba(45, 212, 191, 0.28);
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        .status-chip,
+        .detail-meta-pill,
+        .spotlight-meta-pill {
+            border-color: var(--line);
+            background: #172033;
+            color: var(--muted);
+        }
+
+        .status-chip strong,
+        .source-card strong {
+            color: var(--accent);
+        }
+
+        .status-pill.status-warning {
+            border-color: rgba(245, 158, 11, 0.42);
+            background: rgba(245, 158, 11, 0.12);
+            color: #fbbf24;
+        }
+
+        .card-icon,
+        .account-avatar {
+            border-color: rgba(45, 212, 191, 0.24);
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+
+        div.stButton > button,
+        div[data-testid="stFormSubmitButton"] > button,
+        div.stDownloadButton > button,
+        [data-testid="stTabs"] button,
+        [data-testid="stSidebar"] div.stButton > button {
+            border-color: var(--line);
+            background: #172033;
+            color: var(--ink);
+        }
+
+        div.stButton > button:hover,
+        div[data-testid="stFormSubmitButton"] > button:hover,
+        div.stDownloadButton > button:hover,
+        [data-testid="stSidebar"] div.stButton > button:hover {
+            border-color: rgba(45, 212, 191, 0.52);
+            background: rgba(45, 212, 191, 0.12);
+            color: var(--accent);
+        }
+
+        [data-testid="stSidebar"] div.stButton > button[kind="primary"],
+        [data-testid="stTabs"] button[aria-selected="true"] {
+            border-color: rgba(45, 212, 191, 0.45);
+            background: rgba(45, 212, 191, 0.15);
+            color: var(--accent);
+        }
+
+        div[data-testid="stTextInput"] input,
+        div[data-testid="stTextArea"] textarea,
+        div[data-baseweb="select"] > div,
+        div[data-testid="stMultiSelect"] > div,
+        [data-testid="stNumberInput"] input {
+            border-color: var(--line);
+            background: #172033;
+            color: var(--ink);
+        }
+
+        div[data-testid="stTextInput"] input::placeholder,
+        div[data-testid="stTextArea"] textarea::placeholder {
+            color: #94a3b8;
+        }
+
+        label,
+        [data-testid="stCaptionContainer"],
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMarkdownContainer"] li,
+        [data-testid="stWidgetLabel"] {
+            color: var(--ink);
+        }
+
+        div[data-testid="stChatMessage"],
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]),
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+            border-color: var(--line);
+            background: #111827;
+        }
+
+        div[data-testid="stChatMessage"] [data-testid="stChatMessageContent"],
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"])
+        [data-testid="stChatMessageContent"] {
+            color: var(--ink);
+        }
+
+        div[data-testid="stDataFrame"] {
+            border-color: var(--line);
+            background: #111827;
+        }
+
+        .system-card.system-good,
+        .health-card.health-good {
+            border-color: rgba(34, 197, 94, 0.36);
+            background: rgba(34, 197, 94, 0.09);
+        }
+
+        .system-card.system-warm,
+        .health-card.health-warn,
+        .inline-note {
+            border-color: rgba(245, 158, 11, 0.4);
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--ink);
+        }
+
+        .health-card.health-danger {
+            border-color: rgba(239, 68, 68, 0.4);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        details,
+        [data-testid="stExpander"] {
+            border-color: var(--line);
+            background: #111827;
+            color: var(--ink);
+        }
+
+        /* Compact overview: ưu tiên scan nhanh và dành không gian cho biểu đồ. */
+        .hero-shell {
+            padding: 1.15rem 1.3rem;
+        }
+
+        .hero-title {
+            margin: 0.28rem 0 0;
+            font-size: clamp(1.9rem, 3vw, 2.75rem);
+        }
+
+        .hero-copy {
+            max-width: 46rem;
+            margin: 0.4rem 0 0;
+        }
+
+        .hero-runtime {
+            padding: 0.82rem;
+        }
+
+        .hero-runtime-copy {
+            margin: 0.55rem 0 0;
+            font-size: 0.82rem;
+        }
+
+        .command-bar-shell {
+            padding: 0.9rem 1rem 0.25rem;
+        }
+
+        .kpi-card {
+            padding: 0.78rem;
+            box-shadow: none;
+        }
+
+        .kpi-icon {
+            width: 2.2rem;
+            height: 2.2rem;
+        }
+
+        .kpi-value {
+            font-size: 1.05rem;
+        }
+
+        .kpi-copy {
+            font-size: 0.72rem;
+        }
+
+        [data-testid="stVegaLiteChart"] {
+            padding: 0.55rem;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: #111827;
+        }
         </style>
         """
     render_html_block(styles.replace("__CHAT_AVATAR_DATA__", CHAT_AVATAR_DATA))
-
-

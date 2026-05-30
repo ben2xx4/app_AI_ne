@@ -4,7 +4,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from app.core.topics import extract_topics
+from app.core.topics import TOPIC_LABELS, extract_topics, normalize_topic, topic_label
 
 KNOWN_LOCATIONS = {
     "ha noi": "Hà Nội",
@@ -79,6 +79,7 @@ class IntentResult:
     focus: str | None = None
     limit: int | None = None
     topics: list[str] | None = None
+    stock_symbol: str | None = None
 
 
 def _fold(text: str) -> str:
@@ -148,6 +149,16 @@ def extract_limit(question: str) -> int | None:
 
 def extract_topic(question: str) -> str | None:
     folded = _fold(question)
+    recognized_topics = extract_topics(question)
+    if recognized_topics:
+        match = re.search(
+            r"\bve\s+(.+?)(?:\s+(?:hom nay|moi nhat|la gi|khong))?$",
+            folded,
+        )
+        if match:
+            normalized_topic = normalize_topic(match.group(1).strip())
+            if normalized_topic in TOPIC_LABELS:
+                return topic_label(normalized_topic)
     keywords = [
         "chinh tri",
         "giao duc",
@@ -197,6 +208,15 @@ def extract_traffic_focus(question: str) -> str | None:
     if any(keyword in folded for keyword in ["tai nan", "va cham", "truot nga"]):
         return "accident"
     return None
+
+
+def extract_stock_symbol(question: str) -> str | None:
+    match = re.search(
+        r"(?:cổ\s*phiếu|co\s*phieu|mã|ma)\s+([a-zA-Z]{2,5})\b",
+        question,
+        flags=re.IGNORECASE,
+    )
+    return match.group(1).upper() if match else None
 
 
 def is_hot_news_question(question: str) -> bool:
@@ -266,6 +286,7 @@ class IntentRouter:
         freeform_weather_location = extract_freeform_weather_location(question)
         traffic_focus = extract_traffic_focus(question)
         preference_topics = extract_topics(question)
+        stock_symbol = extract_stock_symbol(question)
 
         if preference_topics and any(
             marker in folded
@@ -326,6 +347,8 @@ class IntentRouter:
             if "tang" in folded or "giam" in folded or "so voi" in folded or "compare" in folded:
                 return IntentResult(intent="price_compare", item_name=item_name)
             return IntentResult(intent="price_lookup", item_name=item_name)
+        if stock_symbol and ("gia" in folded or "bao nhieu" in folded):
+            return IntentResult(intent="stock_price_lookup", stock_symbol=stock_symbol)
         if topic:
             return IntentResult(intent="topic_summary", query=topic)
         if looks_like_freeform_news_query(question):

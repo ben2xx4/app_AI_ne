@@ -1,0 +1,29 @@
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import User
+
+
+class UserRepository:
+    def get_by_email(self, db: Session, *, email: str) -> User | None:
+        return db.scalar(select(User).where(User.email == email))
+
+    def create(
+        self,
+        db: Session,
+        *,
+        email: str,
+        display_name: str,
+        password_hash: str,
+    ) -> User:
+        user = User(
+            email=email,
+            display_name=display_name,
+            password_hash=password_hash,
+            is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        return user

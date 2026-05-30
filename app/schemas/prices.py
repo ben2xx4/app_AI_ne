@@ -21,6 +21,10 @@ class PriceSnapshotItem(APIModel):
     display_value: str | None = None
     effective_at: datetime | None = None
     source: str
+    is_demo: bool = False
+    is_stale: bool = False
+    data_status: str = "live"
+    freshness_note: str | None = None
 
 
 class PriceLatestResponse(APIModel):

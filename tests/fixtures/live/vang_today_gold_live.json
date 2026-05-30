@@ -1,0 +1,25 @@
+{
+  "success": true,
+  "timestamp": 1780108204,
+  "time": "09:30",
+  "date": "2026-05-30",
+  "count": 2,
+  "prices": {
+    "SJL1L10": {
+      "name": "SJC 9999",
+      "buy": 156000000,
+      "sell": 159000000,
+      "change_buy": 500000,
+      "change_sell": 500000,
+      "currency": "VND"
+    },
+    "SJ9999": {
+      "name": "SJC Ring",
+      "buy": 155800000,
+      "sell": 158800000,
+      "change_buy": 500000,
+      "change_sell": 500000,
+      "currency": "VND"
+    }
+  }
+}

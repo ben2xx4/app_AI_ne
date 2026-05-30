@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from html import unescape
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.logging import get_logger
 from app.core.news_hotness import rank_hot_news_rows
 from app.core.text import expand_news_search_query, fold_text
+from app.models import Source
 from app.repositories.news_repository import NewsRepository
 from app.services.helpers import load_source_name_map
 from app.services.retrieval_service import RetrievalService
@@ -73,7 +76,17 @@ class NewsService:
                 fold_text(getattr(row, "category", None)),
             ]
         )
-        return any(candidate and candidate in haystack for candidate in queries)
+        return any(
+            candidate and re.search(rf"\b{re.escape(candidate)}\b", haystack)
+            for candidate in queries
+        )
+
+    def _source_ids(self, source_names: list[str] | None) -> set[int] | None:
+        if not source_names:
+            return None
+        return set(
+            self.db.scalars(select(Source.id).where(Source.source_name.in_(source_names)))
+        )
 
     def get_hot_news(
         self,
@@ -81,6 +94,7 @@ class NewsService:
         *,
         location: str | None = None,
         query: str | None = None,
+        source_names: list[str] | None = None,
     ) -> dict:
         candidate_rows = self.repo.get_recent_articles(
             self.db,
@@ -88,12 +102,20 @@ class NewsService:
             limit=max(limit * 25, 250),
         )
         filtered_rows = candidate_rows
+        source_ids = self._source_ids(source_names)
+        if source_ids:
+            filtered_rows = [row for row in filtered_rows if row.source_id in source_ids]
         if query:
             filtered_rows = [
                 row for row in filtered_rows if self._matches_hot_news_query(row, query)
             ]
             if not filtered_rows:
-                filtered_rows = self.repo.search(self.db, query=query, limit=max(limit * 4, 20))
+                filtered_rows = self.repo.search(
+                    self.db,
+                    query=query,
+                    limit=max(limit * 4, 20),
+                    source_ids=source_ids,
+                )
         if location:
             filtered_rows = [
                 row for row in filtered_rows if self._matches_hot_news_location(row, location)
@@ -110,14 +132,33 @@ class NewsService:
         payload["requested_limit"] = limit
         return payload
 
-    def search_news(self, query: str, limit: int = 10) -> dict:
-        return self._build_payload(self.repo.search(self.db, query=query, limit=limit))
+    def search_news(
+        self,
+        query: str,
+        limit: int = 10,
+        *,
+        source_names: list[str] | None = None,
+    ) -> dict:
+        return self._build_payload(
+            self.repo.search(
+                self.db,
+                query=query,
+                limit=limit,
+                source_ids=self._source_ids(source_names),
+            )
+        )
 
-    def summarize_topic(self, query: str | None = None, limit: int = 5) -> dict:
+    def summarize_topic(
+        self,
+        query: str | None = None,
+        limit: int = 5,
+        *,
+        source_names: list[str] | None = None,
+    ) -> dict:
         retrieval_hits: list[dict] = []
         payload: dict | None = None
 
-        if query:
+        if query and not source_names:
             try:
                 retrieval_hits = self.retrieval.search_news_documents(query=query, limit=limit)
             except Exception as exc:
@@ -126,13 +167,16 @@ class NewsService:
 
         if retrieval_hits:
             rows = self.repo.get_by_ids(self.db, [hit["doc_id"] for hit in retrieval_hits])
+            source_ids = self._source_ids(source_names)
+            if source_ids:
+                rows = [row for row in rows if row.source_id in source_ids]
             payload = self._build_payload(rows)
 
         if payload is None:
             payload = (
-                self.get_hot_news(limit=limit)
+                self.get_hot_news(limit=limit, source_names=source_names)
                 if not query
-                else self.search_news(query=query, limit=limit)
+                else self.search_news(query=query, limit=limit, source_names=source_names)
             )
 
         items = payload["items"]
@@ -150,11 +194,17 @@ class NewsService:
             "retrieval_hits": retrieval_hits,
         }
 
-    def compare_sources(self, query: str | None = None, limit: int = 10) -> dict:
+    def compare_sources(
+        self,
+        query: str | None = None,
+        limit: int = 10,
+        *,
+        source_names: list[str] | None = None,
+    ) -> dict:
         payload = (
-            self.get_hot_news(limit=limit)
+            self.get_hot_news(limit=limit, source_names=source_names)
             if not query
-            else self.search_news(query=query, limit=limit)
+            else self.search_news(query=query, limit=limit, source_names=source_names)
         )
         grouped: dict[str, list[str]] = defaultdict(list)
         for item in payload["items"]:

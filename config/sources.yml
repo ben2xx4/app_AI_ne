@@ -38,6 +38,9 @@
     retry_count: 2
     max_items: 40
     max_age_days: 30
+    topic_tags:
+      - co_phieu
+      - chung_khoan
 
   - name: vnexpress_rss_the_gioi
     pipeline: news
@@ -113,6 +116,68 @@
       - doi_song
       - lam_dep
 
+  - name: vnexpress_rss_giai_tri
+    pipeline: news
+    source_type: rss
+    url: "https://vnexpress.net/rss/giai-tri.rss"
+    parser: "rss_basic"
+    category_default: "giai_tri"
+    active: true
+    fetch_interval_minutes: 30
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - giai_tri
+
+  - name: vnexpress_rss_du_lich
+    pipeline: news
+    source_type: rss
+    url: "https://vnexpress.net/rss/du-lich.rss"
+    parser: "rss_basic"
+    category_default: "du_lich"
+    active: true
+    fetch_interval_minutes: 45
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - du_lich
+
+  - name: vnexpress_rss_khoa_hoc_cong_nghe
+    pipeline: news
+    source_type: rss
+    url: "https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss"
+    parser: "rss_basic"
+    category_default: "cong_nghe"
+    active: true
+    fetch_interval_minutes: 30
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - cong_nghe
+      - ai
+
+  - name: vnexpress_rss_xe
+    pipeline: news
+    source_type: rss
+    url: "https://vnexpress.net/rss/oto-xe-may.rss"
+    parser: "rss_basic"
+    category_default: "xe"
+    active: true
+    fetch_interval_minutes: 45
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - xe
+      - o_to
+
   - name: dantri_rss_tin_moi
     pipeline: news
     source_type: rss
@@ -151,6 +216,86 @@
     retry_count: 2
     max_items: 40
     max_age_days: 30
+    topic_tags:
+      - co_phieu
+      - chung_khoan
+
+  - name: dantri_rss_bat_dong_san
+    pipeline: news
+    source_type: rss
+    url: "https://dantri.com.vn/rss/bat-dong-san.rss"
+    parser: "rss_basic"
+    category_default: "bat_dong_san"
+    active: true
+    fetch_interval_minutes: 30
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - bat_dong_san
+      - xay_dung
+
+  - name: dantri_rss_lao_dong_viec_lam
+    pipeline: news
+    source_type: rss
+    url: "https://dantri.com.vn/rss/lao-dong-viec-lam.rss"
+    parser: "rss_basic"
+    category_default: "viec_lam"
+    active: true
+    fetch_interval_minutes: 45
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - viec_lam
+
+  - name: dantri_rss_phap_luat
+    pipeline: news
+    source_type: rss
+    url: "https://dantri.com.vn/rss/phap-luat.rss"
+    parser: "rss_basic"
+    category_default: "phap_luat"
+    active: true
+    fetch_interval_minutes: 30
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - phap_luat
+
+  - name: dantri_rss_du_lich
+    pipeline: news
+    source_type: rss
+    url: "https://dantri.com.vn/rss/du-lich.rss"
+    parser: "rss_basic"
+    category_default: "du_lich"
+    active: true
+    fetch_interval_minutes: 45
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - du_lich
+
+  - name: dantri_rss_o_to_xe_may
+    pipeline: news
+    source_type: rss
+    url: "https://dantri.com.vn/rss/o-to-xe-may.rss"
+    parser: "rss_basic"
+    category_default: "xe"
+    active: true
+    fetch_interval_minutes: 45
+    timeout_seconds: 10
+    retry_count: 2
+    max_items: 40
+    max_age_days: 30
+    topic_tags:
+      - xe
+      - o_to
 
   - name: dantri_rss_giao_duc
     pipeline: news
@@ -245,6 +390,9 @@
     retry_count: 2
     max_items: 40
     max_age_days: 30
+    topic_tags:
+      - co_phieu
+      - chung_khoan
 
   - name: tuoitre_rss_thoi_su
     pipeline: news
@@ -270,6 +418,7 @@
     active: true
     fetch_interval_minutes: 15
     demo_only_source: true
+    max_age_days: 2
     demo_fixture: "data/fixtures/price/gold_prices.json"
 
   - name: sjc_gold_prices_live
@@ -278,10 +427,12 @@
     url: "https://sjc.com.vn/GoldPrice/Services/PriceService.ashx"
     parser: "sjc_gold_json"
     category_default: "gia_vang"
-    active: true
+    # Endpoint SJC đang bị Cloudflare challenge 403; giữ cấu hình để bật lại khi dùng được.
+    active: false
     fetch_interval_minutes: 15
     timeout_seconds: 15
     retry_count: 2
+    max_age_days: 2
     request_method: "POST"
     form_data:
       method: "GetCurrentGoldPricesByBranch"
@@ -290,6 +441,23 @@
     type_map:
       "Vàng SJC 1L, 10L, 1KG": "gia-vang-sjc"
       "Vàng nhẫn SJC 99,99% 1 chỉ, 2 chỉ, 5 chỉ": "gia-vang-nhan-9999"
+
+  - name: vang_today_gold_prices_live
+    pipeline: price
+    source_type: json
+    url: "https://www.vang.today/api/prices"
+    parser: "vang_today_gold_json"
+    category_default: "gia_vang"
+    active: true
+    fetch_interval_minutes: 15
+    timeout_seconds: 12
+    retry_count: 2
+    max_age_days: 2
+    region: "Việt Nam"
+    unit: "VND/lượng"
+    type_map:
+      "SJL1L10": "gia-vang-sjc"
+      "SJ9999": "gia-vang-nhan-9999"
 
   - name: petrolimex_fuel_prices
     pipeline: price

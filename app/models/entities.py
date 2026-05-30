@@ -171,6 +171,16 @@ class DocumentEmbedding(Base):
     created_at = Column(DateTime(timezone=False), server_default=func.now())
 
 
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), nullable=False, unique=True, index=True)
+    display_name = Column(String(120), nullable=False)
+    password_hash = Column(String(512), nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True, index=True)
+
+
 class UserPreference(TimestampMixin, Base):
     __tablename__ = "user_preferences"
     __table_args__ = (UniqueConstraint("user_id", "topic", name="uq_user_preferences_user_topic"),)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from app.pipelines.common.records import SourceDefinition
@@ -76,6 +77,33 @@ def test_parse_sjc_gold_live_smoke() -> None:
     assert records[0].item_name == "gia-vang-sjc"
     assert records[0].sell_price == 174500000
     assert records[0].unit == "VND/lượng"
+
+
+def test_parse_vang_today_gold_live_smoke() -> None:
+    source = SourceDefinition(
+        name="vang_today_gold_prices_live",
+        pipeline="price",
+        source_type="json",
+        parser="vang_today_gold_json",
+        extra={
+            "unit": "VND/lượng",
+            "region": "Việt Nam",
+            "type_map": {
+                "SJL1L10": "gia-vang-sjc",
+                "SJ9999": "gia-vang-nhan-9999",
+            },
+        },
+    )
+
+    records = parse_price_payload(source, _read_fixture("vang_today_gold_live.json"))
+
+    assert len(records) == 2
+    assert records[0].item_name == "gia-vang-sjc"
+    assert records[0].buy_price == 156000000
+    assert records[0].sell_price == 159000000
+    assert records[0].effective_at == datetime(2026, 5, 30, 9, 30)
+    assert records[1].item_name == "gia-vang-nhan-9999"
+    assert records[1].sell_price == 158800000
 
 
 def test_parse_petrolimex_fuel_live_smoke() -> None:

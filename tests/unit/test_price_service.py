@@ -120,3 +120,27 @@ def test_get_latest_price_falls_back_to_demo_when_live_is_missing(db_session_fac
 
     assert payload["items"][0]["source"] == "sbv_fx_rates"
     assert payload["items"][0]["display_value"] == "25.500 VNĐ/USD"
+
+
+def test_get_latest_price_marks_expired_demo_data_as_stale(db_session_factory) -> None:
+    with db_session_factory() as db:
+        demo_source = _create_source(db, "expired_demo_gold", demo_only=True)
+        demo_source.config_json = {"demo_only_source": True, "max_age_days": 2}
+        db.add(
+            PriceSnapshot(
+                source_id=demo_source.id,
+                item_type="gold",
+                item_name="gia-vang-sjc",
+                region="Viet Nam",
+                sell_price=Decimal("82500000"),
+                unit="VND/lượng",
+                effective_at=datetime(2020, 1, 1, 9, 0, 0),
+            )
+        )
+        db.commit()
+
+        payload = PriceService(db).get_latest_price(item_name="gia-vang-sjc")
+
+    assert payload["items"][0]["data_status"] == "stale_demo"
+    assert payload["items"][0]["is_demo"] is True
+    assert payload["items"][0]["is_stale"] is True

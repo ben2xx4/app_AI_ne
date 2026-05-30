@@ -466,7 +466,9 @@ config/retention.yml
   - `gemini`: dùng Gemini API qua `GEMINI_API_KEY`
   - `internal`: chỉ dùng agent nội bộ, không gọi LLM bên ngoài
 - Nếu OpenAI/Gemini không khả dụng, lỗi request, hoặc quota bị giới hạn, hệ thống tự fallback sang agent nội bộ.
-- Với Gemini, hệ thống vẫn gọi service nội bộ trước để lấy dữ liệu, sau đó Gemini chỉ diễn đạt câu trả lời dựa trên JSON nội bộ đã truy xuất.
+- Với Gemini, hệ thống vẫn gọi service nội bộ trước để lấy dữ liệu. Gemini chỉ được gọi khi payload
+  có bằng chứng từ DB và output chỉ được chấp nhận nếu trùng hoàn toàn câu trả lời grounded nội bộ;
+  nếu Gemini thêm hoặc sửa nội dung, hệ thống dùng fallback nội bộ.
 - Cấu hình Gemini:
 ```bash
 CHAT_PROVIDER=gemini

@@ -39,7 +39,9 @@ AI agent nhận câu hỏi tiếng Việt, phân loại intent, gọi tool nội
 - Bật bằng `CHAT_PROVIDER=gemini` và `GEMINI_API_KEY`
 - Gọi Gemini REST API qua `generateContent`
 - Hệ thống vẫn chạy fallback agent nội bộ trước để lấy dữ liệu đúng nguồn
-- Gemini chỉ nhận câu hỏi và JSON nội bộ để diễn đạt lại câu trả lời
+- Gemini chỉ được gọi khi JSON nội bộ có bằng chứng từ DB
+- Output Gemini chỉ được chấp nhận khi trùng hoàn toàn câu trả lời grounded nội bộ; nếu Gemini
+  thêm hoặc sửa nội dung, hệ thống quay lại fallback nội bộ
 - Nếu Gemini lỗi, hết quota hoặc key không hợp lệ, hệ thống quay lại fallback nội bộ
 
 ## Hành vi hiện tại của `POST /chat/query`

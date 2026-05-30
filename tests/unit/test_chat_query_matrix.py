@@ -184,6 +184,13 @@ def _build_router_cases() -> list[RouterCase]:
         for question, item_name in price_compare_cases.items()
     )
 
+    cases.append(
+        RouterCase(
+            question="Giá cổ phiếu FPT hôm nay bao nhiêu?",
+            intent="stock_price_lookup",
+        )
+    )
+
     weather_cases = [
         ("Thời tiết Hà Nội hôm nay thế nào?", "Hà Nội"),
         ("Thời tiết TP HCM hôm nay thế nào?", "TP.HCM"),
@@ -249,6 +256,17 @@ def _build_router_cases() -> list[RouterCase]:
         ("Tóm tắt nhanh về giáo dục", "giao duc"),
         ("Những chủ đề nào đang được nhiều báo nói tới?", None),
         ("Có những chủ đề nào nổi bật hôm nay?", None),
+        ("Có gì mới về bóng đá?", "Bóng đá"),
+        ("Có gì mới về làm đẹp?", "Làm đẹp"),
+        ("Có gì mới về xây dựng?", "Xây dựng"),
+        ("Có gì mới về cổ phiếu?", "Cổ phiếu"),
+        ("Có gì mới về du lịch?", "Du lịch"),
+        ("Có gì mới về giải trí?", "Giải trí"),
+        ("Có gì mới về công nghệ?", "Công nghệ"),
+        ("Có gì mới về AI?", "AI"),
+        ("Có gì mới về ô tô?", "Ô tô"),
+        ("Có gì mới về việc làm?", "Việc làm"),
+        ("Có gì mới về pháp luật?", "Pháp luật"),
     ]
     cases.extend(
         RouterCase(question=question, intent="topic_summary", query=query)

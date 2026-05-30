@@ -19,6 +19,17 @@ Mặc định `.env.example` đã an toàn cho local/demo:
 - Retrieval experimental mặc định tắt
 
 ## Cấu hình `.env`
+
+Để chatbot tra cứu giá cổ phiếu qua SSI FastConnect Data, tạo key kết nối trên
+SSI iBoard rồi thêm:
+
+```env
+SSI_CONSUMER_ID=your_consumer_id
+SSI_CONSUMER_SECRET=your_consumer_secret
+```
+
+Nếu chưa cấu hình hai biến này, chatbot vẫn trả lời tin chứng khoán đã crawl
+nhưng sẽ không đưa ra giá cổ phiếu.
 Các biến thường dùng:
 ```bash
 DATABASE_URL=

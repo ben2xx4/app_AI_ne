@@ -90,6 +90,8 @@ def build_content_item(kind: str, item: Mapping[str, Any]) -> dict[str, Any]:
             "field": str(item.get("field") or ""),
             "issued_at": str(item.get("issued_at") or ""),
             "effective_at": str(item.get("effective_at") or ""),
+            "data_status": str(item.get("data_status") or "live"),
+            "freshness_note": str(item.get("freshness_note") or ""),
             "content_clean": shorten_preview_text(item.get("content_clean"), limit=320),
         }
         return {
@@ -170,6 +172,8 @@ def build_content_item(kind: str, item: Mapping[str, Any]) -> dict[str, Any]:
             "effective_at": str(item.get("effective_at") or ""),
         }
         summary_parts = [str(display_value)]
+        if item.get("is_stale"):
+            summary_parts.insert(0, "Dữ liệu cũ")
         if region:
             summary_parts.append(f"Khu vực: {region}")
         if metadata["unit"]:

@@ -17,12 +17,21 @@ def test_news_sources_include_live_expansion() -> None:
         "dantri_rss_kinh_doanh",
         "dantri_rss_giao_duc",
         "dantri_rss_the_thao",
+        "dantri_rss_bat_dong_san",
+        "dantri_rss_lao_dong_viec_lam",
+        "dantri_rss_phap_luat",
+        "dantri_rss_du_lich",
+        "dantri_rss_o_to_xe_may",
         "thanhnien_rss_trang_chu",
         "thanhnien_rss_thoi_su",
         "thanhnien_rss_kinh_te",
         "thanhnien_rss_the_gioi",
         "thanhnien_rss_giao_duc",
         "tuoitre_rss_thoi_su",
+        "vnexpress_rss_giai_tri",
+        "vnexpress_rss_du_lich",
+        "vnexpress_rss_khoa_hoc_cong_nghe",
+        "vnexpress_rss_xe",
     }.issubset(source_names)
 
 

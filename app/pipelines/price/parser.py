@@ -111,6 +111,31 @@ def _parse_sjc_gold_json(source: SourceDefinition, payload: str) -> list[PriceRe
     return records
 
 
+def _parse_vang_today_gold_json(source: SourceDefinition, payload: str) -> list[PriceRecord]:
+    data = json.loads(payload)
+    prices = data.get("prices", {})
+    allowed_types = source.extra.get("type_map", {}) or {}
+    effective_at = parse_datetime(f"{data.get('date', '')}T{data.get('time', '')}")
+
+    records: list[PriceRecord] = []
+    for type_code, item_name in allowed_types.items():
+        row = prices.get(type_code)
+        if not isinstance(row, dict):
+            continue
+        records.append(
+            PriceRecord(
+                item_type="gold",
+                item_name=str(item_name),
+                region=str(source.extra.get("region", "Việt Nam")),
+                buy_price=_to_decimal(row.get("buy")),
+                sell_price=_to_decimal(row.get("sell")),
+                unit=str(source.extra.get("unit", "VND/lượng")),
+                effective_at=effective_at,
+            )
+        )
+    return records
+
+
 def _parse_petrolimex_fuel_json(source: SourceDefinition, payload: str) -> list[PriceRecord]:
     data = json.loads(payload)
     rows = data.get("Objects", [])
@@ -236,6 +261,8 @@ def parse_price_payload(source: SourceDefinition, payload: str) -> list[PriceRec
         return _parse_vietcombank_fx_xml(source, payload)
     if source.parser == "sjc_gold_json":
         return _parse_sjc_gold_json(source, payload)
+    if source.parser == "vang_today_gold_json":
+        return _parse_vang_today_gold_json(source, payload)
     if source.parser == "petrolimex_fuel_json":
         return _parse_petrolimex_fuel_json(source, payload)
     if source.parser == "sbv_fx_html":

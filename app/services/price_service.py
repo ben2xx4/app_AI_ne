@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy.orm import Session
@@ -78,6 +78,62 @@ class PriceService:
             reverse=True,
         )
 
+    @staticmethod
+    def _is_stale(
+        source_metadata: dict[int, dict[str, object]],
+        source_id: int | None,
+        effective_at: datetime | None,
+    ) -> bool:
+        if source_id is None or effective_at is None:
+            return False
+        max_age_days = source_metadata.get(source_id, {}).get("max_age_days")
+        try:
+            max_age = int(max_age_days) if max_age_days is not None else None
+        except (TypeError, ValueError):
+            max_age = None
+        return bool(max_age and effective_at < datetime.now() - timedelta(days=max_age))
+
+    def _build_row_payload(
+        self,
+        row,
+        source_metadata: dict[int, dict[str, object]],
+    ) -> dict:
+        is_demo = self._is_demo_only_source(source_metadata, row.source_id)
+        is_stale = self._is_stale(source_metadata, row.source_id, row.effective_at)
+        if is_stale and is_demo:
+            data_status = "stale_demo"
+            freshness_note = "Dữ liệu mẫu đã cũ, không phải giá hiện tại."
+        elif is_stale:
+            data_status = "stale"
+            freshness_note = "Nguồn chưa cập nhật dữ liệu mới."
+        elif is_demo:
+            data_status = "demo"
+            freshness_note = "Dữ liệu mẫu dùng cho demo."
+        else:
+            data_status = "live"
+            freshness_note = None
+        return {
+            "buy_price": row.buy_price,
+            "sell_price": row.sell_price,
+            "unit": row.unit,
+            "display_buy_price": format_price_amount(row.buy_price),
+            "display_sell_price": format_price_amount(row.sell_price),
+            "display_unit": display_price_unit(row.unit),
+            "display_value": format_price_with_unit(
+                row.sell_price or row.buy_price,
+                row.unit,
+            ),
+            "effective_at": row.effective_at,
+            "source": source_metadata.get(row.source_id or -1, {}).get(
+                "source_name",
+                "unknown",
+            ),
+            "is_demo": is_demo,
+            "is_stale": is_stale,
+            "data_status": data_status,
+            "freshness_note": freshness_note,
+        }
+
     def get_latest_price(self, item_name: str | None = None) -> dict:
         rows = self.repo.get_latest(self.db, item_name=item_name, limit=60 if item_name else 20)
         source_metadata = load_source_metadata_map(self.db, [row.source_id for row in rows])
@@ -91,21 +147,7 @@ class PriceService:
                 "item_name": row.item_name,
                 "display_name": display_price_name(row.item_name),
                 "region": row.region,
-                "buy_price": row.buy_price,
-                "sell_price": row.sell_price,
-                "unit": row.unit,
-                "display_buy_price": format_price_amount(row.buy_price),
-                "display_sell_price": format_price_amount(row.sell_price),
-                "display_unit": display_price_unit(row.unit),
-                "display_value": format_price_with_unit(
-                    row.sell_price or row.buy_price,
-                    row.unit,
-                ),
-                "effective_at": row.effective_at,
-                "source": source_metadata.get(row.source_id or -1, {}).get(
-                    "source_name",
-                    "unknown",
-                ),
+                **self._build_row_payload(row, source_metadata),
             }
             for row in preferred_rows
         ]
@@ -154,41 +196,9 @@ class PriceService:
         return {
             "item_name": item_name,
             "display_name": display_price_name(item_name),
-            "current": {
-                "buy_price": current.buy_price,
-                "sell_price": current.sell_price,
-                "unit": current.unit,
-                "display_buy_price": format_price_amount(current.buy_price),
-                "display_sell_price": format_price_amount(current.sell_price),
-                "display_unit": display_price_unit(current.unit),
-                "display_value": format_price_with_unit(
-                    current.sell_price or current.buy_price,
-                    current.unit,
-                ),
-                "effective_at": current.effective_at,
-                "source": source_metadata.get(current.source_id or -1, {}).get(
-                    "source_name",
-                    "unknown",
-                ),
-            },
+            "current": self._build_row_payload(current, source_metadata),
             "previous": (
-                {
-                    "buy_price": previous.buy_price,
-                    "sell_price": previous.sell_price,
-                    "unit": previous.unit,
-                    "display_buy_price": format_price_amount(previous.buy_price),
-                    "display_sell_price": format_price_amount(previous.sell_price),
-                    "display_unit": display_price_unit(previous.unit),
-                    "display_value": format_price_with_unit(
-                        previous.sell_price or previous.buy_price,
-                        previous.unit,
-                    ),
-                    "effective_at": previous.effective_at,
-                    "source": previous_source_metadata.get(previous.source_id or -1, {}).get(
-                        "source_name",
-                        "unknown",
-                    ),
-                }
+                self._build_row_payload(previous, previous_source_metadata)
                 if previous
                 else None
             ),
