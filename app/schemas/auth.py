@@ -22,3 +22,4 @@ class AuthUserResponse(APIModel):
     email: EmailStr
     display_name: str
     is_active: bool
+    auth_token: str

@@ -16,7 +16,14 @@
 - `GET /weather/latest/batch`
 - `GET /policies/search`
 - `GET /traffic/latest`
+- `POST /auth/register`
+- `POST /auth/login`
 - `POST /chat/query`
+
+## Xác thực chat
+- `/auth/register` và `/auth/login` trả về `auth_token`.
+- `POST /chat/query` yêu cầu header `Authorization: Bearer <auth_token>`.
+- Token hết hạn theo `AUTH_TOKEN_TTL_SECONDS`, mặc định là `604800` giây.
 
 ## Mot so tham so chinh
 - `/news/hot?limit=5`

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from app.ui.flow import (
+    CHAT_LOGIN_REQUIRED_MESSAGE,
+    apply_chat_auth_guard,
     build_browser_prefill,
     build_browser_prefill_from_item,
     clear_detail_state,
     get_latest_clickable_item,
+    is_authenticated_user,
 )
 
 
@@ -58,3 +61,35 @@ def test_clear_detail_state_removes_active_detail() -> None:
 
     assert state["active_detail_item"] is None
     assert state["active_detail_origin"] is None
+
+
+def test_chat_auth_guard_redirects_guest_to_login_workspace() -> None:
+    state = {
+        "auth_user": None,
+        "pending_chat_question": "Câu hỏi cũ",
+        "pending_chat_request": {"question": "Câu hỏi cũ"},
+    }
+
+    allowed = apply_chat_auth_guard(state, question="Tin hot hôm nay là gì?")
+
+    assert allowed is False
+    assert state["nav_request"] == "assistant"
+    assert state["auth_panel_open"] is True
+    assert state["chat_auth_required"] is True
+    assert state["auth_feedback"] == ("warning", CHAT_LOGIN_REQUIRED_MESSAGE)
+    assert state["pending_chat_question"] is None
+    assert state["pending_chat_request"] is None
+    assert state["assistant_chat_input"] == "Tin hot hôm nay là gì?"
+
+
+def test_chat_auth_guard_allows_logged_in_user() -> None:
+    state = {
+        "auth_user": {"user_id": "user_1", "email": "student@example.com"},
+        "chat_auth_required": True,
+    }
+
+    allowed = apply_chat_auth_guard(state, question="Giá vàng hôm nay?")
+
+    assert allowed is True
+    assert state["chat_auth_required"] is False
+    assert is_authenticated_user(state["auth_user"]) is True

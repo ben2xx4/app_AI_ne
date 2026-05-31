@@ -7,6 +7,9 @@ from app.models import User
 
 
 class UserRepository:
+    def get_by_id(self, db: Session, *, user_id: int) -> User | None:
+        return db.get(User, user_id)
+
     def get_by_email(self, db: Session, *, email: str) -> User | None:
         return db.scalar(select(User).where(User.email == email))
 

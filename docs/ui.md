@@ -36,7 +36,7 @@ Mục tiêu:
 - có CTA rõ để chuyển sang AI hoặc Explorer
 
 ## 2. Workspace Trợ lý AI
-Đây là khu hội thoại chính, không còn chỉ phụ thuộc vào popover nhỏ.
+Đây là khu hội thoại chính và là nơi đăng nhập hoặc đăng ký khi người dùng muốn hỏi AI.
 
 Bao gồm:
 - phần mở đầu giải thích AI dùng dữ liệu local
@@ -54,10 +54,6 @@ Bao gồm:
   - `Mở nguồn` nếu có URL
 - nút `Xóa hội thoại`
 - nút chuyển nhanh sang `Explorer`
-
-Lưu ý:
-- avatar chat nổi ở góc phải vẫn còn để thao tác nhanh
-- lịch sử giữa popover và workspace AI là dùng chung
 
 ## 3. Workspace Explorer
 Explorer thay cho cách nghĩ `Data Browser` kiểu cũ.
@@ -131,7 +127,6 @@ Mục tiêu:
 - trạng thái hệ thống
 - source health
 - preview dữ liệu các pipeline
-- avatar chat nổi
 - Data Browser logic nền
 
 ## Thành phần đã refactor
@@ -192,11 +187,10 @@ Giao diện dark theme hiện ưu tiên đọc nhanh và giảm số thao tác p
 - dashboard chỉ giữ briefing, hỏi nhanh, KPI và 2 tab dữ liệu bổ sung
 - Explorer chỉ giữ filter, bảng preview và tải CSV
 - sidebar chỉ giữ điều hướng, hỏi nhanh và runtime trong expander
-- form auth mặc định thu gọn sau nút `Đăng nhập / đăng ký`
+- form auth hiển thị trong workspace `Trợ lý AI` khi người dùng chưa đăng nhập
 
 ## Giới hạn hiện tại
 - Vẫn là `Streamlit`, nên một số tương tác nâng cao của web app thật còn hạn chế
-- Avatar chat nổi vẫn phụ thuộc vào CSS theo DOM hiện tại của Streamlit
 - Explorer hiện là preview/filter tốt, chưa phải công cụ quản trị dữ liệu đầy đủ
 - Không có backend mới cho global search; quick actions hiện dựa trên flow UI có sẵn
 - Đã có smoke script Playwright cho 4 workspace chính, nhưng chưa thay thế được bộ E2E đầy đủ cho mọi nút trong từng card

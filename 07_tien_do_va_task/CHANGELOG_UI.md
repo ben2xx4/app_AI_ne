@@ -1,5 +1,12 @@
 # Changelog UI
 
+## 2026-05-31
+- Yêu cầu đăng nhập hoặc đăng ký trước khi người dùng gửi câu hỏi cho Trợ lý AI.
+- Khi khách chưa đăng nhập bấm CTA hỏi AI, hệ thống chuyển sang workspace `Trợ lý AI`, mở form tài khoản và giữ sẵn nội dung câu hỏi để gửi sau khi đăng nhập.
+- Xóa form đăng nhập/đăng ký khỏi sidebar và xóa avatar chat nổi; tài khoản và hội thoại được gom vào workspace `Trợ lý AI`.
+- Backend `/chat/query` yêu cầu Bearer token được cấp từ `/auth/login` hoặc `/auth/register`, tránh bỏ qua bước đăng nhập bằng cách gọi API trực tiếp.
+- Form tài khoản hiển thị lỗi backend thân thiện; email đã tồn tại sẽ được hướng dẫn chuyển sang tab đăng nhập thay vì hiện thông báo HTTP `409 Conflict` thô.
+
 ## 2026-05-30
 - Tinh chỉnh giao diện Streamlit theo hướng sáng, rõ ràng và dịu mắt hơn.
 - Giảm gradient, shadow mạnh và các mảng màu tối/cam nổi bật.

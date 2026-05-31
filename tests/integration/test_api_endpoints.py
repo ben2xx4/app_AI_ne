@@ -57,9 +57,29 @@ def test_api_endpoints(client) -> None:
 
 
 def test_chat_endpoint(client) -> None:
-    response = client.post("/chat/query", json={"question": "Tin hot hom nay la gi?"})
+    register_response = client.post(
+        "/auth/register",
+        json={
+            "email": "chat-user@example.com",
+            "display_name": "Chat User",
+            "password": "strong-password",
+        },
+    )
+    auth_token = register_response.json()["auth_token"]
+    response = client.post(
+        "/chat/query",
+        json={"question": "Tin hot hom nay la gi?"},
+        headers={"Authorization": f"Bearer {auth_token}"},
+    )
     assert response.status_code == 200
     body = response.json()
     assert body["answer"]
     assert body["tool_called"] in {"get_hot_news", "search_news"}
     assert body["items"]
+
+
+def test_chat_endpoint_requires_login(client) -> None:
+    response = client.post("/chat/query", json={"question": "Tin hot hom nay la gi?"})
+
+    assert response.status_code == 401
+    assert "đăng nhập" in response.json()["detail"].lower()

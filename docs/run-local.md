@@ -222,8 +222,7 @@ Giao diện hiện tại được tách thành 4 workspace ở sidebar:
   - xem `source health`
   - xem runbook lệnh local thường dùng
 
-Avatar chat nổi ở góc phải vẫn được giữ cho thao tác nhanh.
-Nếu muốn hội thoại rõ ràng hơn, nên dùng workspace `Trợ lý AI`.
+Để hỏi chat, mở workspace `Trợ lý AI` và đăng nhập hoặc đăng ký nếu chưa có phiên.
 Nếu muốn demo đủ luồng, đi theo thứ tự:
 `Tổng quan` -> `Thao tác ▼` -> `Xem chi tiết` -> `Tóm tắt bằng AI` -> `Mở Explorer` -> `Mở nguồn`.
 

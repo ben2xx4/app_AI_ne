@@ -50,6 +50,8 @@ class Settings:
     gemini_model: str
     gemini_timeout_seconds: int
     api_base_url: str
+    auth_token_secret: str
+    auth_token_ttl_seconds: int
     ssi_consumer_id: str | None
     ssi_consumer_secret: str | None
     experimental_retrieval_enabled: bool
@@ -95,6 +97,8 @@ def get_settings() -> Settings:
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
         gemini_timeout_seconds=int(os.getenv("GEMINI_TIMEOUT_SECONDS", "20")),
         api_base_url=os.getenv("API_BASE_URL", "http://localhost:8000"),
+        auth_token_secret=os.getenv("AUTH_TOKEN_SECRET", "local-dev-auth-secret"),
+        auth_token_ttl_seconds=int(os.getenv("AUTH_TOKEN_TTL_SECONDS", "604800")),
         ssi_consumer_id=os.getenv("SSI_CONSUMER_ID") or None,
         ssi_consumer_secret=os.getenv("SSI_CONSUMER_SECRET") or None,
         experimental_retrieval_enabled=_as_bool(

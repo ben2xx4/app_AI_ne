@@ -107,8 +107,8 @@ Ngoài ra sidebar còn có:
 - nếu OpenAI không sẵn sàng, hệ thống vẫn trả lời bằng dữ liệu local
 
 ### Điểm nổi bật
-- chat nổi góc phải vẫn còn để thao tác nhanh
-- workspace `Trợ lý AI` là nơi hội thoại đầy đủ, rõ ràng hơn popover nhỏ
+- workspace `Trợ lý AI` là nơi hội thoại đầy đủ
+- người dùng chưa đăng nhập được chuyển tới form đăng nhập hoặc đăng ký trước khi hỏi AI
 
 ## 3. Khu Explorer
 Explorer là nơi tra cứu dữ liệu chi tiết hơn.
@@ -188,19 +188,6 @@ Quick actions nằm ở sidebar.
 ### Mục đích
 - giảm số bước thao tác
 - giúp demo nhanh hơn
-
-## Chat nổi góc phải
-Ngoài workspace `Trợ lý AI`, UI vẫn có avatar chat nổi ở góc phải.
-
-### Đặc điểm
-- avatar tròn
-- có bubble gợi ý
-- mở popover chat nhanh
-- dùng chung lịch sử với workspace AI
-
-### Mục đích
-- cho phép hỏi nhanh từ bất kỳ khu nào
-- giữ cảm giác có trợ lý luôn sẵn sàng
 
 ## Phân biệt preview và tra cứu sâu
 - `Tổng quan`:

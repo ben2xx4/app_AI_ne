@@ -16,6 +16,7 @@ def test_register_and_login_user(client) -> None:
     assert registered_user["email"] == "student@example.com"
     assert registered_user["display_name"] == "Student User"
     assert registered_user["user_id"].startswith("user_")
+    assert registered_user["auth_token"]
     assert "password_hash" not in registered_user
 
     login_response = client.post(
@@ -27,7 +28,10 @@ def test_register_and_login_user(client) -> None:
     )
 
     assert login_response.status_code == 200
-    assert login_response.json() == registered_user
+    logged_in_user = login_response.json()
+    assert logged_in_user["email"] == registered_user["email"]
+    assert logged_in_user["user_id"] == registered_user["user_id"]
+    assert logged_in_user["auth_token"]
 
 
 def test_register_rejects_duplicate_email(client) -> None:

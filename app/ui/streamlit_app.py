@@ -21,7 +21,6 @@ from app.ui.chat_state import (
     build_chat_request,
     build_default_chat_messages,
     ensure_pending_user_visible,
-    extract_recent_user_questions,
     reset_chat_messages,
 )
 from app.ui.data_browser import (
@@ -33,14 +32,16 @@ from app.ui.experience import (
     CHAT_SUGGESTION_GROUPS,
     QUICK_START_ACTIONS,
     build_sparse_data_notice,
-    flatten_chat_suggestions,
     get_follow_up_suggestions,
 )
 from app.ui.flow import (
+    apply_chat_auth_guard,
     build_browser_prefill,
     build_browser_prefill_from_item,
     build_detail_state,
+    is_authenticated_user,
 )
+from app.ui.http_errors import format_api_error
 from app.ui.navigation import (
     NAVIGATION_ITEMS,
     build_navigation_state,
@@ -124,10 +125,14 @@ def get_json(path: str, params: dict | list[tuple[str, str]] | None = None) -> d
 
 
 def post_json(path: str, payload: dict | None = None, params: dict | None = None) -> dict:
+    auth_user = st.session_state.get("auth_user")
+    auth_token = auth_user.get("auth_token") if isinstance(auth_user, dict) else None
+    headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else None
     response = httpx.post(
         f"{API_BASE_URL}{path}",
         json=payload or {},
         params=params,
+        headers=headers,
         timeout=60.0,
     )
     response.raise_for_status()
@@ -603,6 +608,8 @@ def ensure_ui_state() -> None:
     st.session_state.setdefault("ui_show_advanced", False)
     st.session_state.setdefault("auth_user", None)
     st.session_state.setdefault("auth_feedback", None)
+    st.session_state.setdefault("auth_panel_open", False)
+    st.session_state.setdefault("chat_auth_required", False)
     for technical_scope, default_dataset in (
         (False, BUSINESS_DATASET_DEFAULT),
         (True, TECHNICAL_DATASET_DEFAULT),
@@ -659,91 +666,73 @@ def current_user_id() -> str:
     return DEFAULT_USER_ID
 
 
-def render_auth_panel() -> None:
-    auth_user = st.session_state.get("auth_user")
-    if isinstance(auth_user, dict) and auth_user:
-        display_name = escape(str(auth_user.get("display_name") or "Người dùng"))
-        email = escape(str(auth_user.get("email") or ""))
-        render_html_block(
-            f"""
-            <div class="account-card">
-                <div class="account-avatar">{display_name[:1].upper()}</div>
-                <div class="account-copy">
-                    <strong>{display_name}</strong>
-                    <span>{email}</span>
-                </div>
-            </div>
-            """
-        )
-        if st.button("Đăng xuất", key="auth_logout", width="stretch"):
-            st.session_state["auth_user"] = None
-            st.session_state["auth_feedback"] = ("success", "Đã đăng xuất.")
-            st.rerun()
-        return
+def complete_authentication(auth_user: dict, *, message: str) -> None:
+    st.session_state["auth_user"] = auth_user
+    st.session_state["auth_feedback"] = ("success", message)
+    st.session_state["chat_feedback"] = None
+    st.session_state["chat_auth_required"] = False
+    get_json.clear()
 
-    st.session_state.setdefault("auth_panel_open", False)
-    auth_toggle_label = (
-        "Ẩn đăng nhập"
-        if st.session_state["auth_panel_open"]
-        else "Đăng nhập / đăng ký"
-    )
-    if st.button(auth_toggle_label, key="auth_panel_toggle", width="stretch"):
-        st.session_state["auth_panel_open"] = not st.session_state["auth_panel_open"]
-        st.rerun()
-    if not st.session_state["auth_panel_open"]:
-        return
 
-    st.caption("Tài khoản")
+def render_auth_forms(*, key_prefix: str) -> None:
     login_tab, register_tab = st.tabs(["Đăng nhập", "Đăng ký"])
     with login_tab:
-        with st.form("auth_login_form"):
-            email = st.text_input("Email", key="auth_login_email")
+        with st.form(f"{key_prefix}_login_form"):
+            email = st.text_input("Email", key=f"{key_prefix}_login_email")
             password = st.text_input(
                 "Mật khẩu",
                 type="password",
-                key="auth_login_password",
+                key=f"{key_prefix}_login_password",
             )
             submitted = st.form_submit_button("Đăng nhập", width="stretch")
         if submitted:
             try:
-                st.session_state["auth_user"] = post_json(
-                    "/auth/login",
-                    {"email": email.strip(), "password": password},
+                complete_authentication(
+                    post_json(
+                        "/auth/login",
+                        {"email": email.strip(), "password": password},
+                    ),
+                    message="Đăng nhập thành công.",
                 )
-                st.session_state["auth_feedback"] = ("success", "Đăng nhập thành công.")
-                get_json.clear()
                 st.rerun()
             except Exception as exc:
-                st.session_state["auth_feedback"] = ("error", f"Không đăng nhập được: {exc}")
+                st.session_state["auth_feedback"] = (
+                    "error",
+                    f"Không đăng nhập được: {format_api_error(exc)}",
+                )
 
     with register_tab:
-        with st.form("auth_register_form"):
-            display_name = st.text_input("Tên hiển thị", key="auth_register_name")
-            email = st.text_input("Email", key="auth_register_email")
+        with st.form(f"{key_prefix}_register_form"):
+            display_name = st.text_input("Tên hiển thị", key=f"{key_prefix}_register_name")
+            email = st.text_input("Email", key=f"{key_prefix}_register_email")
             password = st.text_input(
                 "Mật khẩu tối thiểu 8 ký tự",
                 type="password",
-                key="auth_register_password",
+                key=f"{key_prefix}_register_password",
             )
             submitted = st.form_submit_button("Tạo tài khoản", width="stretch")
         if submitted:
             try:
-                st.session_state["auth_user"] = post_json(
-                    "/auth/register",
-                    {
-                        "display_name": display_name.strip(),
-                        "email": email.strip(),
-                        "password": password,
-                    },
+                complete_authentication(
+                    post_json(
+                        "/auth/register",
+                        {
+                            "display_name": display_name.strip(),
+                            "email": email.strip(),
+                            "password": password,
+                        },
+                    ),
+                    message="Đã tạo tài khoản và đăng nhập.",
                 )
-                st.session_state["auth_feedback"] = (
-                    "success",
-                    "Đã tạo tài khoản và đăng nhập.",
-                )
-                get_json.clear()
                 st.rerun()
             except Exception as exc:
-                st.session_state["auth_feedback"] = ("error", f"Không đăng ký được: {exc}")
+                error_message = format_api_error(exc)
+                if "email đã được đăng ký" in error_message.casefold():
+                    error_message += " Hãy chuyển sang tab Đăng nhập để tiếp tục."
+                st.session_state["auth_feedback"] = (
+                    "error",
+                    f"Không đăng ký được: {error_message}",
+                )
 
     feedback = st.session_state.get("auth_feedback")
     if feedback:
@@ -803,14 +792,17 @@ def switch_to_data_browser_with_prefill(
     )
 
 
-def prepare_chat_draft(question: str) -> None:
+def prepare_chat_draft(question: str) -> bool:
+    if not apply_chat_auth_guard(st.session_state, question=question):
+        return False
     queue_navigation("assistant")
     st.session_state["floating_chat_input"] = question
     st.session_state["assistant_chat_input"] = question
     st.session_state["chat_feedback"] = (
         "info",
-        "Đã điền sẵn câu hỏi. Bạn có thể gửi ngay trong khu Trợ lý AI hoặc từ avatar nổi.",
+        "Đã điền sẵn câu hỏi. Bạn có thể gửi ngay trong khu Trợ lý AI.",
     )
+    return True
 
 
 def prepare_chat_request(
@@ -819,7 +811,8 @@ def prepare_chat_request(
     mode: str = "default",
     context_item: dict | None = None,
 ) -> None:
-    prepare_chat_draft(question)
+    if not prepare_chat_draft(question):
+        return
     st.session_state["pending_chat_request"] = build_chat_request(
         question,
         mode=mode,
@@ -1131,8 +1124,6 @@ def render_sidebar_navigation(
             </div>
             """
         )
-        render_auth_panel()
-        st.write("")
         st.caption("Khu làm việc")
         for item in NAVIGATION_ITEMS:
             is_active = item.key == st.session_state["nav_section"]
@@ -1304,7 +1295,7 @@ def render_overview_board(
         ),
         (
             "Lộ trình demo",
-            "Tin nổi bật → giá live → thời tiết → avatar chat",
+            "Tin nổi bật → giá live → thời tiết → Trợ lý AI",
             "Nếu cần đối chiếu nguồn hoặc soi dữ liệu sâu hơn, chuyển sang workspace Explorer.",
         ),
     ]
@@ -1813,6 +1804,8 @@ def queue_chat_question(
     if not clean_question:
         st.session_state["chat_feedback"] = ("warning", "Bạn cần nhập câu hỏi trước khi gửi.")
         return
+    if not apply_chat_auth_guard(st.session_state, question=clean_question):
+        return
 
     st.session_state["chat_feedback"] = None
     st.session_state["pending_chat_question"] = clean_question
@@ -1826,6 +1819,8 @@ def queue_chat_question(
 def process_pending_chat_question() -> None:
     pending_question = st.session_state.get("pending_chat_question")
     if not pending_question:
+        return
+    if not apply_chat_auth_guard(st.session_state, question=pending_question):
         return
 
     ensure_pending_user_visible(st.session_state["chat_messages"], pending_question)
@@ -1997,25 +1992,6 @@ def render_chat_suggestion_groups(*, key_prefix: str = "chat") -> None:
                     st.rerun()
 
 
-def render_recent_chat_questions(*, key_prefix: str = "chat") -> None:
-    recent_questions = extract_recent_user_questions(
-        st.session_state["chat_messages"],
-        limit=3,
-    )
-    if not recent_questions:
-        return
-
-    st.caption("Câu hỏi gần đây")
-    for index, question in enumerate(recent_questions):
-        if st.button(
-            question,
-            key=f"{key_prefix}_recent_question_{index}",
-            width="stretch",
-        ):
-            queue_chat_question(question)
-            st.rerun()
-
-
 def render_follow_up_buttons(
     message: dict,
     *,
@@ -2159,71 +2135,6 @@ def render_chat_form(
         st.rerun()
 
 
-def render_chat_assistant() -> None:
-    ensure_chat_state()
-    chat_popover = getattr(st, "popover", None)
-    if chat_popover is None:
-        st.markdown("### Trợ lý AI")
-        st.info(
-            "Streamlit hiện tại chưa hỗ trợ popover. "
-            "Bạn có thể dùng hộp chat mặc định bên dưới."
-        )
-        return
-
-    with chat_popover("Mở trợ lý AI", help="Mở trợ lý AI"):
-        st.markdown("#### Trợ lý AI nhanh")
-        st.caption(
-            "Popover này dùng cho thao tác nhanh. Muốn hội thoại đầy đủ hơn, "
-            "mở khu `Trợ lý AI` ở sidebar."
-        )
-        for index, prompt in enumerate(flatten_chat_suggestions()[:4]):
-            if st.button(
-                prompt,
-                key=f"floating_chat_prompt_{index}",
-                width="stretch",
-            ):
-                queue_chat_question(prompt)
-                st.rerun()
-        render_recent_chat_questions(key_prefix="popover")
-        st.write("")
-        if st.session_state.get("pending_chat_question"):
-            render_pending_chat_response(key_prefix="popover")
-        else:
-            render_chat_messages(key_prefix="popover")
-
-        if st.button("Xóa hội thoại", key="clear_chat_history"):
-            reset_chat_messages(st.session_state["chat_messages"])
-            st.session_state["pending_chat_question"] = None
-            st.session_state["pending_chat_request"] = None
-            st.session_state["chat_feedback"] = (
-                "success",
-                "Đã đặt lại hội thoại về trạng thái mặc định.",
-            )
-            st.rerun()
-
-        render_chat_form(
-            form_key="popover_chat_form",
-            input_key="floating_chat_input",
-            submit_label="Gửi nhanh",
-        )
-
-
-def render_chat_hint() -> None:
-    st.markdown("### Trợ lý AI nổi")
-    render_html_block(
-        """
-        <div class="card-surface">
-            <div class="section-kicker">Chat</div>
-            <div class="mini-title">Hỏi nhanh mà không đổi trang.</div>
-            <div class="mini-copy">
-                Avatar chat giúp bạn truy cập trợ lý AI ngay trong dashboard,
-                giữ giao diện chính gọn nhẹ và rõ ràng.
-            </div>
-        </div>
-        """
-    )
-
-
 def render_ai_workspace(health_payload: dict | None) -> None:
     render_page_header(
         kicker="AI Copilot for News",
@@ -2241,6 +2152,24 @@ def render_ai_workspace(health_payload: dict | None) -> None:
         ],
     )
     ensure_chat_state()
+    if not is_authenticated_user(st.session_state.get("auth_user")):
+        st.session_state["chat_auth_required"] = True
+        st.session_state["auth_panel_open"] = True
+        render_html_block(
+            """
+            <section class="section-shell">
+                <div class="section-kicker">Yêu cầu đăng nhập</div>
+                <h3 class="section-title">Đăng nhập hoặc đăng ký để hỏi Trợ lý AI</h3>
+                <p class="section-copy">
+                    Bạn vẫn có thể xem dashboard và Explorer mà không cần tài khoản.
+                    Tính năng hỏi đáp chỉ mở sau khi đăng nhập thành công.
+                </p>
+            </section>
+            """
+        )
+        render_auth_forms(key_prefix="assistant_auth")
+        return
+
     chat_col, support_col = st.columns([1.7, 0.9], gap="large")
 
     with chat_col:
@@ -2250,9 +2179,8 @@ def render_ai_workspace(health_payload: dict | None) -> None:
                 <div class="section-kicker">Conversation</div>
                 <h3 class="section-title">Hỏi trực tiếp bằng tiếng Việt trên dữ liệu đã ingest</h3>
                 <p class="section-copy">
-                    Lịch sử chat ở đây dùng chung với avatar nổi.
-                    Vì vậy bạn có thể bắt đầu từ dashboard
-                    rồi tiếp tục hội thoại ở workspace này mà không mất ngữ cảnh.
+                    Bạn có thể bắt đầu từ dashboard rồi tiếp tục hội thoại
+                    trong workspace này mà không mất ngữ cảnh.
                 </p>
             </section>
             """
@@ -2619,5 +2547,3 @@ else:
         dataset_overview=dataset_overview,
         dataset_overview_error=dataset_overview_error,
     )
-
-render_chat_assistant()

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
+from app.core.auth_tokens import create_auth_token, decode_auth_token
 from app.core.passwords import hash_password, verify_password
+from app.core.settings import get_settings
 from app.models import User
 from app.repositories.user_repository import UserRepository
 
@@ -32,14 +34,28 @@ class AuthService:
             raise ValueError("Email hoặc mật khẩu không đúng.")
         return self._user_payload(user)
 
+    def authenticate_token(self, token: str) -> User:
+        settings = get_settings()
+        user_id = decode_auth_token(
+            token,
+            secret=settings.auth_token_secret,
+            ttl_seconds=settings.auth_token_ttl_seconds,
+        )
+        user = self.repo.get_by_id(self.db, user_id=user_id)
+        if user is None or not user.is_active:
+            raise ValueError("Tài khoản không còn hoạt động.")
+        return user
+
     def _normalize_email(self, email: str) -> str:
         return email.strip().casefold()
 
     def _user_payload(self, user: User) -> dict:
+        settings = get_settings()
         return {
             "id": user.id,
             "user_id": f"user_{user.id}",
             "email": user.email,
             "display_name": user.display_name,
             "is_active": user.is_active,
+            "auth_token": create_auth_token(user.id, secret=settings.auth_token_secret),
         }
